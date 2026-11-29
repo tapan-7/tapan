@@ -20,7 +20,7 @@
     },
     "name": "TAPAN",
     "role": "Full-Stack Developer",
-    "subRole": "Software Engineer",
+    "subRole": "SDE-1",
     "techStack": "React • Next.js • React Native • NestJS",
     "tagline": "I build thoughtful web and mobile experiences, from polished user interfaces to the systems that power them.",
     "cta": {
@@ -45,8 +45,8 @@
       "company": "HyScaler Nettantra Technologies Pvt. Ltd.",
       "countryCode": "IND",
       "paragraphs": [
-        "As an SDE 1 with over three years of experience, I build resilient, end-to-end full-stack systems and cross-platform mobile applications at HyScaler Nettantra Technologies Pvt. Ltd., delivering production solutions across enterprise legal-tech platforms, public education systems, and digital healthcare.",
-        "My approach combines backend architectural discipline with refined frontend craft. From designing scalable REST and WebSocket APIs, event-driven queues with BullMQ and Redis, to crafting responsive Next.js interfaces and integrating real-time telemetry like VideoSDK and Health Connect, I strive to make software fast, reliable, and scalable."
+        "SDE-1 with 3+ years of experience building scalable web and cross-platform mobile applications at HyScaler Nettantra Technologies, across enterprise legal-tech, public education, and digital healthcare.",
+        "I pair backend architectural discipline with refined frontend craft to ship fast, reliable, and intuitive software."
       ]
     },
     "stats": [
@@ -196,12 +196,9 @@
       "location": "Bhubaneswar, India",
       "description": "Engineered frontend architectures and core full-stack workflows for an enterprise AI-driven legal-tech & process intelligence platform, automating complex contract lifecycle management, institutional knowledge governance, and live redline reviews.",
       "achievements": [
-        "AI Contract Generation: Architected multi-step contract drafting workflows (MSAs, Order Schedules, SOWs, Amendments) combining CRM deal data, precedent knowledge base contracts, and master templates with active session draft recovery.",
-        "Dynamic UI & Workflow Architecture: Developed modular Next.js and React components for dynamic contract configuration wizards, multi-stage approval workflows, and interactive knowledge base management.",
-        "Real-Time Streaming & WebSockets: Implemented WebSocket-based token streaming for live LLM thinking states and contract drafting updates, providing immediate visual feedback and cutting perceived generation latency.",
-        "Salesforce & Google Drive Synchronization: Built bidirectional data pipelines with OAuth 2.0, multi-folder incremental sync, markdown conversion, and BullMQ/Redis background cron jobs for seamless enterprise document ingestion.",
-        "LLM Observability & Cost Tracking: Developed an analytics and telemetry dashboard tracking LLM sessions, input/output token usage, latency metrics, and real-time USD cost estimation across multiple LLM providers.",
-        "Enterprise Security & Session Reliability: Implemented robust SSO (OIDC) authentication, persistent session management, silent token refresh handling, and Role-Based Access Control (RBAC), resolving synchronization race conditions and reducing platform bugs by ~20%."
+        "AI Contract Generation: Architected multi-step drafting workflows (MSAs, SOWs, Amendments) with active session recovery.",
+        "Real-Time Streaming & Sync: Built WebSocket LLM token streaming and BullMQ/Redis pipelines for Salesforce and Google Drive.",
+        "Security & Observability: Added LLM cost/latency telemetry, OIDC SSO, and RBAC, reducing platform bugs by ~20%."
       ],
       "technologies": [
         "Next.js",
@@ -224,10 +221,9 @@
       "location": "Bhubaneswar, India",
       "description": "Developed and maintained mobile healthcare applications for real-time physician video consultations, appointment scheduling, and patient vitals monitoring across Android and iOS.",
       "achievements": [
-        "React Native Mobile Development: Built and deployed responsive Android and iOS healthcare apps using React Native, TypeScript, and native bridge modules.",
-        "Encrypted Video Consultations: Integrated VideoSDK with WebRTC for secure doctor-patient video consultations and automated recording sync to AWS S3, improving call reliability by ~20%.",
-        "Real-Time Telemetry & Vitals: Integrated Android Health Connect and Bluetooth device telemetry for real-time vitals monitoring including blood pressure and heart rate tracking.",
-        "Push Notifications & Engagement: Implemented Firebase Cloud Messaging (FCM) for instant appointment alerts, medication reminders, and background sync."
+        "React Native Mobile Apps: Built and shipped cross-platform Android and iOS healthcare applications.",
+        "Encrypted Video Consultations: Integrated VideoSDK/WebRTC with automated AWS S3 recording, boosting call reliability by ~20%.",
+        "Vitals & Engagement: Connected Android Health Connect, Bluetooth telemetry, and Firebase push notifications."
       ],
       "technologies": [
         "React Native",
@@ -247,9 +243,8 @@
       "location": "Bhubaneswar, India",
       "description": "Completed intensive full-stack engineering training, developing scalable MERN applications, responsive UI libraries, and enterprise database integrations.",
       "achievements": [
-        "MERN Stack Engineering: Built responsive full-stack modules using React, Node.js, Express, and MongoDB, improving component rendering efficiency and overall UI responsiveness.",
-        "Reusable Component Architecture: Designed modular, accessible UI component libraries and dynamic forms for seamless CRUD operations.",
-        "API Integration & Version Control: Integrated REST APIs, managed complex application state, and adhered to Git-based CI/CD workflows and collaborative code reviews."
+        "MERN Stack Engineering: Built responsive full-stack modules with React, Node.js, Express, and MongoDB.",
+        "UI & API Integration: Created reusable form/UI components and integrated REST APIs in Git-based CI/CD workflows."
       ],
       "technologies": [
         "React",
