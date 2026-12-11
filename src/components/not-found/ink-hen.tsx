@@ -10,11 +10,13 @@ export function InkHen({
   reducedMotion,
   targetX = 0,
   targetY = 0,
+  groundDropY = 185,
 }: {
   state: HenState;
   reducedMotion: boolean;
   targetX?: number;
   targetY?: number;
+  groundDropY?: number;
 }) {
   const isFleeing = state === "fleeing";
   const isReturning = state === "returning";
@@ -26,11 +28,11 @@ export function InkHen({
       animate={
         isFleeing
           ? reducedMotion
-            ? { x: 1100, y: 175, opacity: 1, rotate: 0 }
+            ? { x: 1100, y: groundDropY, opacity: 1, rotate: 0 }
             : {
                 x: [targetX, targetX + 105, targetX + 225, 1100],
-                y: [targetY, targetY - 48, 175, 175],
-                rotate: [0, -14, 6, 10],
+                y: [targetY, targetY - 48, groundDropY, groundDropY],
+                rotate: [0, -14, 6, 8],
                 opacity: 1,
               }
           : isReturning
@@ -38,7 +40,7 @@ export function InkHen({
               ? { x: targetX, y: targetY, opacity: 1, rotate: 0 }
               : {
                   x: [1100, targetX + 225, targetX + 105, targetX],
-                  y: [175, 175, targetY - 48, targetY],
+                  y: [groundDropY, groundDropY, targetY - 48, targetY],
                   rotate: [8, 4, -10, 0],
                   opacity: 1,
                 }
