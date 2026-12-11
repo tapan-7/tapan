@@ -8,15 +8,22 @@ export type HenState = "perched" | "fleeing" | "returning";
 const ARC_DURATION = 0.55;
 const RUN_SPEED = 480;
 
-export function getHenTripTimings(targetX: number) {
-  const jumpLandX = targetX + 225;
-  const offscreenX = Math.max(jumpLandX + 160, 1100);
+export function getHenTripTimings(targetX: number, viewportWidth = 1280) {
+  const jumpDist = Math.max(80, Math.min(225, Math.round(viewportWidth * 0.21)));
+  const jumpLandX = targetX + jumpDist;
+  const offscreenX = Math.max(
+    jumpLandX + 140,
+    Math.round(viewportWidth * 0.65) + 140,
+  );
   const runDist = offscreenX - jumpLandX;
   const runDuration = runDist / RUN_SPEED;
   const totalDuration = ARC_DURATION + runDuration;
+  const peakLift = viewportWidth < 640 ? 34 : 48;
   return {
+    jumpDist,
     jumpLandX,
     offscreenX,
+    peakLift,
     arcDuration: ARC_DURATION,
     runDuration,
     totalDuration,
@@ -29,17 +36,25 @@ export function InkHen({
   targetX = 0,
   targetY = 0,
   groundDropY = 185,
+  viewportWidth = 1280,
 }: {
   state: HenState;
   reducedMotion: boolean;
   targetX?: number;
   targetY?: number;
   groundDropY?: number;
+  viewportWidth?: number;
 }) {
   const isFleeing = state === "fleeing";
   const isReturning = state === "returning";
   const isMoving = isFleeing || isReturning;
-  const { jumpLandX, offscreenX, arcDuration } = getHenTripTimings(targetX);
+  const {
+    jumpDist,
+    jumpLandX,
+    offscreenX,
+    peakLift,
+    arcDuration,
+  } = getHenTripTimings(targetX, viewportWidth);
 
   const mx = useMotionValue(targetX);
   const my = useMotionValue(targetY);
@@ -77,9 +92,11 @@ export function InkHen({
 
     if (state === "fleeing") {
       const alreadyOnGround = startY >= groundDropY - 8;
-      const landX = alreadyOnGround ? startX : Math.min(offscreenX, startX + 225);
+      const landX = alreadyOnGround
+        ? startX
+        : Math.min(offscreenX, startX + jumpDist);
       const jumpDur = alreadyOnGround ? 0 : arcDuration;
-      const peakY = Math.min(startY, groundDropY) - 48;
+      const peakY = Math.min(startY, groundDropY) - peakLift;
       const runDist = Math.max(0, offscreenX - landX);
       const runDur = runDist / RUN_SPEED;
       const totalDur = jumpDur + runDur;
@@ -129,7 +146,7 @@ export function InkHen({
     const runDist = Math.max(0, retStartX - jumpLandX);
     const runDur = runDist / RUN_SPEED;
     const totalDur = runDur + arcDuration;
-    const peakY = Math.min(targetY, groundDropY) - 48;
+    const peakY = Math.min(targetY, groundDropY) - peakLift;
 
     const step = (now: number) => {
       const elapsed = (now - startTime) / 1000;
@@ -170,7 +187,7 @@ export function InkHen({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [state, targetX, targetY, groundDropY, reducedMotion, jumpLandX, offscreenX, arcDuration, mx, my, mRotate]);
+  }, [state, targetX, targetY, groundDropY, reducedMotion, jumpDist, jumpLandX, offscreenX, peakLift, arcDuration, mx, my, mRotate]);
 
   return (
     <motion.div

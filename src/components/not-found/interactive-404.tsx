@@ -336,6 +336,7 @@ export function Interactive404() {
   const [henState, setHenState] = useState<HenState>("perched");
   const [eggPos, setEggPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [henGroundDropY, setHenGroundDropY] = useState(185);
+  const [viewportWidth, setViewportWidth] = useState(1280);
 
   const containerRef = useRef<HTMLElement>(null);
   const groundLineRef = useRef<HTMLDivElement>(null);
@@ -444,7 +445,10 @@ export function Interactive404() {
       returningTargetRef.current = { x: egg.x, y: egg.y, angle: egg.angle };
       setEggPos({ x: nextX, y: nextY });
       updateHenState("returning");
-      const { totalDuration } = getHenTripTimings(nextX);
+      const { totalDuration } = getHenTripTimings(
+        nextX,
+        typeof window !== "undefined" ? window.innerWidth : 1280,
+      );
       const settleDelayMs = reducedMotionRef.current
         ? 250
         : Math.round(totalDuration * 1000) + 50;
@@ -475,6 +479,7 @@ export function Interactive404() {
     motionQuery.addEventListener("change", updateMotion);
 
     const measureHenGround = () => {
+      setViewportWidth(window.innerWidth);
       const eggEl = digitRefs.current[1];
       if (eggEl) {
         setHenGroundDropY(Math.round(eggEl.offsetHeight * 0.86));
@@ -1117,6 +1122,7 @@ export function Interactive404() {
                 targetX={eggPos.x}
                 targetY={eggPos.y}
                 groundDropY={henGroundDropY}
+                viewportWidth={viewportWidth}
               />
             </div>
 
