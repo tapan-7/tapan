@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function WebsiteLoader() {
+  const pathname = usePathname();
   const [isCompleted, setIsCompleted] = useState(false);
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(() => pathname === "/");
   const pathRef = useRef<SVGPathElement>(null);
   const percentTextRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<SVGTextElement>(null);
@@ -19,6 +21,12 @@ export function WebsiteLoader() {
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (pathname !== "/") {
+      setIsVisible(false);
+      document.body.style.overflow = "";
+      return;
+    }
+
     document.body.style.overflow = "hidden";
 
     const startTime = performance.now();
@@ -244,7 +252,9 @@ export function WebsiteLoader() {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       document.body.style.overflow = "";
     };
-  }, []);
+  }, [pathname]);
+
+  if (pathname !== "/") return null;
 
   const width = 800;
   const height = 250;
