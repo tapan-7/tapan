@@ -3,36 +3,51 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-export type HenState = "perched" | "fleeing";
+export type HenState = "perched" | "fleeing" | "returning";
 
 export function InkHen({
   state,
   reducedMotion,
+  targetX = 0,
+  targetY = 0,
 }: {
   state: HenState;
   reducedMotion: boolean;
+  targetX?: number;
+  targetY?: number;
 }) {
   const isFleeing = state === "fleeing";
+  const isReturning = state === "returning";
+  const isMoving = isFleeing || isReturning;
 
   return (
     <motion.div
-      initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
+      initial={{ x: targetX, y: targetY, opacity: 1, rotate: 0 }}
       animate={
         isFleeing
           ? reducedMotion
             ? { x: 1100, y: 175, opacity: 1, rotate: 0 }
             : {
-                x: [0, 105, 225, 1100],
-                y: [0, -48, 175, 175],
+                x: [targetX, targetX + 105, targetX + 225, 1100],
+                y: [targetY, targetY - 48, 175, 175],
                 rotate: [0, -14, 6, 10],
                 opacity: 1,
               }
-          : {
-              x: 0,
-              y: 0,
-              opacity: 1,
-              rotate: 0,
-            }
+          : isReturning
+            ? reducedMotion
+              ? { x: targetX, y: targetY, opacity: 1, rotate: 0 }
+              : {
+                  x: [1100, targetX + 225, targetX + 105, targetX],
+                  y: [175, 175, targetY - 48, targetY],
+                  rotate: [8, 4, -10, 0],
+                  opacity: 1,
+                }
+            : {
+                x: targetX,
+                y: targetY,
+                opacity: 1,
+                rotate: 0,
+              }
       }
       transition={
         isFleeing
@@ -41,10 +56,15 @@ export function InkHen({
               times: [0, 0.22, 0.44, 1],
               ease: ["easeOut", "easeIn", "linear"],
             }
-          : {
-              duration: reducedMotion ? 0.2 : 0.75,
-              ease: [0.16, 1, 0.3, 1],
-            }
+          : isReturning
+            ? {
+                duration: reducedMotion ? 0.2 : 2.0,
+                times: [0, 0.56, 0.78, 1],
+                ease: ["linear", "easeOut", "easeIn"],
+              }
+            : {
+                duration: 0,
+              }
       }
       className="pointer-events-none relative w-16 h-16 sm:w-20 sm:h-20 select-none"
       aria-hidden="true"
@@ -66,16 +86,15 @@ export function InkHen({
       <svg
         viewBox="0 0 80 80"
         className="w-full h-full overflow-visible text-foreground"
+        style={{ transform: isReturning ? "scaleX(-1)" : "scaleX(1)" }}
       >
         <motion.g
           animate={
-            isFleeing && !reducedMotion
-              ? { y: [0, -3, 0] }
-              : {}
+            isMoving && !reducedMotion ? { y: [0, -3, 0] } : { y: 0 }
           }
           transition={{
-            repeat: Infinity,
-            duration: isFleeing ? 0.14 : 2.4,
+            repeat: isMoving ? Infinity : 0,
+            duration: 0.14,
             ease: "easeInOut",
           }}
         >
@@ -107,18 +126,18 @@ export function InkHen({
             className="text-background/25"
             style={{ originX: "38px", originY: "40px" }}
             animate={
-              isFleeing && !reducedMotion
+              isMoving && !reducedMotion
                 ? { rotate: [-42, 28, -42], y: [-4, 2, -4] }
                 : { rotate: 0, y: 0 }
             }
             transition={{
-              repeat: isFleeing ? Infinity : 0,
+              repeat: isMoving ? Infinity : 0,
               duration: 0.16,
               ease: "easeInOut",
             }}
           />
 
-          {!isFleeing ? (
+          {!isMoving ? (
             <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <line x1="36" y1="59" x2="36" y2="68" />
               <line x1="34" y1="68" x2="39" y2="68" />

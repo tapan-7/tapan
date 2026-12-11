@@ -90,6 +90,7 @@ export function Interactive404() {
   const [hasMoved, setHasMoved] = useState(false);
   const [grabbingIdx, setGrabbingIdx] = useState<number | null>(null);
   const [henState, setHenState] = useState<HenState>("perched");
+  const [eggPos, setEggPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const containerRef = useRef<HTMLElement>(null);
   const groundLineRef = useRef<HTMLDivElement>(null);
@@ -101,6 +102,8 @@ export function Interactive404() {
   ]);
   const bodiesRef = useRef<BodyState[]>(createInitialBodies());
   const reducedMotionRef = useRef(false);
+  const returnTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -121,6 +124,8 @@ export function Interactive404() {
     return () => {
       motionQuery.removeEventListener("change", updateMotion);
       window.removeEventListener("resize", clearCenters);
+      if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     };
   }, []);
 
@@ -134,7 +139,7 @@ export function Interactive404() {
       if (container && groundLine) {
         const contRect = container.getBoundingClientRect();
         const groundRect = groundLine.getBoundingClientRect();
-        const groundY = groundRect.top + groundRect.height * 0.54;
+        const groundY = groundRect.top + groundRect.height * 0.63;
         const bodies = bodiesRef.current;
 
         for (let i = 0; i < 3; i++) {
@@ -153,10 +158,18 @@ export function Interactive404() {
           const origCenter = origCentersRef.current[i]!;
           const w = el.offsetWidth;
           const h = el.offsetHeight;
-          const halfSpanY = h * 0.46;
+          const rad = (b.angle * Math.PI) / 180;
+          const halfSpanX =
+            i === 1
+              ? Math.hypot(w * 0.45 * Math.cos(rad), h * 0.44 * Math.sin(rad))
+              : (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) * 0.44;
+          const halfSpanY =
+            i === 1
+              ? Math.hypot(w * 0.45 * Math.sin(rad), h * 0.44 * Math.cos(rad))
+              : (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad))) * 0.46;
 
-          const minX = contRect.left + w * 0.35 - origCenter.x;
-          const maxX = contRect.right - w * 0.35 - origCenter.x;
+          const minX = contRect.left + halfSpanX + 8 - origCenter.x;
+          const maxX = contRect.right - halfSpanX - 8 - origCenter.x;
           const minY = contRect.top + 68 + halfSpanY - origCenter.y;
           const maxY = groundY - halfSpanY - origCenter.y;
 
@@ -280,6 +293,8 @@ export function Interactive404() {
     if (!el || !b) return;
 
     if (idx === 1) {
+      if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
       setHenState("fleeing");
     }
 
@@ -333,6 +348,38 @@ export function Interactive404() {
     b.lastTime = now;
   };
 
+  const scheduleHenReturn = () => {
+    if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    returnTimerRef.current = setTimeout(() => {
+      const egg = bodiesRef.current[1];
+      const eggEl = digitRefs.current[1];
+      let topOffsetX = 0;
+      let topOffsetY = 0;
+
+      if (eggEl) {
+        const a = eggEl.offsetWidth * 0.44;
+        const b = eggEl.offsetHeight * 0.42;
+        const rad = (egg.angle * Math.PI) / 180;
+        const baseRad = (egg.baseAngle * Math.PI) / 180;
+        const curTopY = Math.hypot(a * Math.sin(rad), b * Math.cos(rad));
+        const baseTopY = Math.hypot(
+          a * Math.sin(baseRad),
+          b * Math.cos(baseRad),
+        );
+        topOffsetX =
+          (-(a * a - b * b) * Math.sin(rad) * Math.cos(rad)) / (curTopY || 1);
+        topOffsetY = baseTopY - curTopY;
+      }
+
+      setEggPos({ x: egg.x + topOffsetX, y: egg.y + topOffsetY });
+      setHenState("returning");
+      settleTimerRef.current = setTimeout(() => {
+        setHenState("perched");
+      }, 2050);
+    }, 3800);
+  };
+
   const handlePointerUp = (
     idx: number,
     e: React.PointerEvent<SVGPathElement>,
@@ -346,6 +393,10 @@ export function Interactive404() {
     b.omega = Math.max(-5, Math.min(5, b.omega));
     b.mode = "physics";
     setGrabbingIdx(null);
+
+    if (idx === 1) {
+      scheduleHenReturn();
+    }
   };
 
   const handleKeyDown = (
@@ -370,15 +421,21 @@ export function Interactive404() {
     }
 
     e.preventDefault();
-    if (idx === 1) setHenState("fleeing");
+    if (idx === 1) {
+      setHenState("fleeing");
+      scheduleHenReturn();
+    }
     b.mode = "physics";
     setHasMoved(true);
   };
 
   const handleReset = () => {
+    if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     bodiesRef.current.forEach((b) => {
       b.mode = "resetting";
     });
+    setEggPos({ x: 0, y: 0 });
     setHenState("perched");
     setHasMoved(false);
   };
@@ -483,8 +540,13 @@ export function Interactive404() {
           </div>
 
           <div className="relative flex flex-col items-center translate-y-1 sm:translate-y-2">
-            <div className="pointer-events-none -mb-6 sm:-mb-7 z-40">
-              <InkHen state={henState} reducedMotion={reducedMotion} />
+            <div className="pointer-events-none -mb-7 sm:-mb-8 z-40">
+              <InkHen
+                state={henState}
+                reducedMotion={reducedMotion}
+                targetX={eggPos.x}
+                targetY={eggPos.y}
+              />
             </div>
 
             <div
