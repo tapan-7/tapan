@@ -26,6 +26,250 @@ interface BodyState {
   lastTime: number;
 }
 
+type Vec2 = { x: number; y: number };
+
+const FOUR_PARTS: Array<Array<[number, number]>> = [
+  [
+    [0.089, -0.445],
+    [0.3, -0.445],
+    [0.3, 0.455],
+    [0.089, 0.455],
+  ],
+  [
+    [-0.422, 0.155],
+    [0.444, 0.145],
+    [0.444, 0.291],
+    [-0.422, 0.291],
+  ],
+  [
+    [0.1, -0.445],
+    [0.256, -0.445],
+    [-0.211, 0.155],
+    [-0.422, 0.155],
+  ],
+];
+
+function sampleEggPoly(): Array<[number, number]> {
+  const segs: Array<[Vec2, Vec2, Vec2, Vec2]> = [
+    [
+      { x: 220, y: 78 },
+      { x: 220, y: 116 },
+      { x: 152, y: 146 },
+      { x: 94, y: 146 },
+    ],
+    [
+      { x: 94, y: 146 },
+      { x: 42, y: 146 },
+      { x: 10, y: 117 },
+      { x: 10, y: 78 },
+    ],
+    [
+      { x: 10, y: 78 },
+      { x: 10, y: 39 },
+      { x: 42, y: 10 },
+      { x: 94, y: 10 },
+    ],
+    [
+      { x: 94, y: 10 },
+      { x: 152, y: 10 },
+      { x: 220, y: 40 },
+      { x: 220, y: 78 },
+    ],
+  ];
+  const pts: Array<[number, number]> = [];
+  for (const [p0, p1, p2, p3] of segs) {
+    for (let k = 0; k < 4; k++) {
+      const t = k / 4;
+      const u = 1 - t;
+      const x =
+        u * u * u * p0.x +
+        3 * u * u * t * p1.x +
+        3 * u * t * t * p2.x +
+        t * t * t * p3.x;
+      const y =
+        u * u * u * p0.y +
+        3 * u * u * t * p1.y +
+        3 * u * t * t * p2.y +
+        t * t * t * p3.y;
+      pts.push([(x - 115) / 230, (y - 77.5) / 155]);
+    }
+  }
+  return pts;
+}
+
+const EGG_POLY: Array<[number, number]> = sampleEggPoly();
+
+function getWorldParts(
+  idx: number,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  rad: number,
+): Vec2[][] {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const parts = idx === 1 ? [EGG_POLY] : FOUR_PARTS;
+  return parts.map((poly) =>
+    poly.map(([nx, ny]) => {
+      const px = nx * w;
+      const py = ny * h;
+      return {
+        x: cx + px * c - py * s,
+        y: cy + px * s + py * c,
+      };
+    }),
+  );
+}
+
+function satPolygons(
+  polyA: Vec2[],
+  polyB: Vec2[],
+): { nx: number; ny: number; pen: number } | null {
+  let minOverlap = Infinity;
+  let bestNx = 0;
+  let bestNy = 0;
+
+  for (let p = 0; p < 2; p++) {
+    const poly = p === 0 ? polyA : polyB;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const len = Math.hypot(ex, ey);
+      if (len < 1e-6) continue;
+      const ax = -ey / len;
+      const ay = ex / len;
+
+      let minA = Infinity;
+      let maxA = -Infinity;
+      for (const pt of polyA) {
+        const proj = pt.x * ax + pt.y * ay;
+        if (proj < minA) minA = proj;
+        if (proj > maxA) maxA = proj;
+      }
+
+      let minB = Infinity;
+      let maxB = -Infinity;
+      for (const pt of polyB) {
+        const proj = pt.x * ax + pt.y * ay;
+        if (proj < minB) minB = proj;
+        if (proj > maxB) maxB = proj;
+      }
+
+      const overlap = Math.min(maxA, maxB) - Math.max(minA, minB);
+      if (overlap <= 0) return null;
+
+      if (overlap < minOverlap) {
+        minOverlap = overlap;
+        const centerA = (minA + maxA) * 0.5;
+        const centerB = (minB + maxB) * 0.5;
+        if (centerB >= centerA) {
+          bestNx = ax;
+          bestNy = ay;
+        } else {
+          bestNx = -ax;
+          bestNy = -ay;
+        }
+      }
+    }
+  }
+
+  return { nx: bestNx, ny: bestNy, pen: minOverlap };
+}
+
+function findDeepestCollision(
+  partsA: Vec2[][],
+  partsB: Vec2[][],
+): { nx: number; ny: number; pen: number } | null {
+  let best: { nx: number; ny: number; pen: number } | null = null;
+  for (const pa of partsA) {
+    for (const pb of partsB) {
+      const hit = satPolygons(pa, pb);
+      if (hit && (!best || hit.pen > best.pen)) {
+        best = hit;
+      }
+    }
+  }
+  return best;
+}
+
+const FOUR_HULL: Array<[number, number]> = [
+  [0.1, -0.445],
+  [0.3, -0.445],
+  [0.444, 0.145],
+  [0.444, 0.291],
+  [0.3, 0.455],
+  [0.089, 0.455],
+  [-0.422, 0.291],
+  [-0.422, 0.155],
+];
+
+function getDirectionalExtents(i: number, w: number, h: number, rad: number) {
+  if (i === 1) {
+    const hx = Math.hypot(w * 0.45 * Math.cos(rad), h * 0.44 * Math.sin(rad));
+    const hy = Math.hypot(w * 0.45 * Math.sin(rad), h * 0.44 * Math.cos(rad));
+    return { left: hx, right: hx, up: hy, down: hy };
+  }
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [nx, ny] of FOUR_HULL) {
+    const px = nx * w;
+    const py = ny * h;
+    const rx = px * c - py * s;
+    const ry = px * s + py * c;
+    if (rx < minX) minX = rx;
+    if (rx > maxX) maxX = rx;
+    if (ry < minY) minY = ry;
+    if (ry > maxY) maxY = ry;
+  }
+  return { left: -minX, right: maxX, up: -minY, down: maxY };
+}
+
+function getFourGroundTorque(w: number, h: number, rad: number) {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const cmOffsetX = 0.12 * w * c - 0.1 * h * s;
+
+  let maxY = -Infinity;
+  const rotated: Array<{ x: number; y: number }> = [];
+  for (const [nx, ny] of FOUR_HULL) {
+    const px = nx * w;
+    const py = ny * h;
+    const rx = px * c - py * s;
+    const ry = px * s + py * c;
+    rotated.push({ x: rx, y: ry });
+    if (ry > maxY) maxY = ry;
+  }
+
+  let minSupportX = Infinity;
+  let maxSupportX = -Infinity;
+  let sumSupportX = 0;
+  let count = 0;
+
+  for (const pt of rotated) {
+    if (maxY - pt.y <= 6) {
+      if (pt.x < minSupportX) minSupportX = pt.x;
+      if (pt.x > maxSupportX) maxSupportX = pt.x;
+      sumSupportX += pt.x;
+      count++;
+    }
+  }
+
+  if (count === 0) return 0;
+  if (cmOffsetX >= minSupportX && cmOffsetX <= maxSupportX) {
+    return 0;
+  }
+
+  const pivotX = sumSupportX / count;
+  return (cmOffsetX - pivotX) * 0.016;
+}
+
 function createInitialBodies(): BodyState[] {
   return [
     {
@@ -108,10 +352,68 @@ export function Interactive404() {
 
   const henStateRef = useRef<HenState>("perched");
 
+  const updateHenState = (next: HenState) => {
+    henStateRef.current = next;
+    setHenState(next);
+  };
+
+  const isEggObstructed = () => {
+    const egg = bodiesRef.current[1];
+    const eggEl = digitRefs.current[1];
+    const eggOrig = origCentersRef.current[1];
+    if (!eggEl || !eggOrig) return false;
+    if (
+      egg.mode === "grabbed" ||
+      Math.hypot(egg.vx, egg.vy) > 0.25 ||
+      Math.abs(egg.omega) > 0.25
+    ) {
+      return true;
+    }
+    const eggCx = eggOrig.x + egg.x;
+    const eggCy = eggOrig.y + egg.y;
+    const eggRad = (egg.angle * Math.PI) / 180;
+    const eggExt = getDirectionalExtents(
+      1,
+      eggEl.offsetWidth,
+      eggEl.offsetHeight,
+      eggRad,
+    );
+    for (const idx of [0, 2]) {
+      const other = bodiesRef.current[idx];
+      const otherEl = digitRefs.current[idx];
+      const otherOrig = origCentersRef.current[idx];
+      if (!otherEl || !otherOrig) continue;
+      const ox = otherOrig.x + other.x;
+      const oy = otherOrig.y + other.y;
+      const oRad = (other.angle * Math.PI) / 180;
+      const oExt = getDirectionalExtents(
+        idx,
+        otherEl.offsetWidth,
+        otherEl.offsetHeight,
+        oRad,
+      );
+      const overlapX =
+        (eggExt.left + eggExt.right + oExt.left + oExt.right) * 0.42 -
+        Math.abs(ox - eggCx);
+      const overlapY =
+        (eggExt.up + eggExt.down + oExt.up + oExt.down) * 0.48 -
+        Math.abs(oy - eggCy);
+      if (overlapX > 0 && overlapY > 0 && oy < eggCy + 20) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const scheduleHenReturn = () => {
     if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     returnTimerRef.current = setTimeout(() => {
+      if (isEggObstructed()) {
+        scheduleHenReturn();
+        return;
+      }
+
       const egg = bodiesRef.current[1];
       const eggEl = digitRefs.current[1];
       let topOffsetX = 0;
@@ -133,9 +435,9 @@ export function Interactive404() {
       }
 
       setEggPos({ x: egg.x + topOffsetX, y: egg.y + topOffsetY });
-      setHenState("returning");
+      updateHenState("returning");
       settleTimerRef.current = setTimeout(() => {
-        setHenState("perched");
+        updateHenState("perched");
       }, 2050);
     }, 3800);
   };
@@ -191,8 +493,8 @@ export function Interactive404() {
         const bodies = bodiesRef.current;
 
         const metrics: Array<{
-          hx: number;
-          hy: number;
+          w: number;
+          h: number;
           ox: number;
           oy: number;
           minX: number;
@@ -218,23 +520,16 @@ export function Interactive404() {
           const w = el.offsetWidth;
           const h = el.offsetHeight;
           const rad = (b.angle * Math.PI) / 180;
-          const halfSpanX =
-            i === 1
-              ? Math.hypot(w * 0.45 * Math.cos(rad), h * 0.44 * Math.sin(rad))
-              : (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) * 0.44;
-          const halfSpanY =
-            i === 1
-              ? Math.hypot(w * 0.45 * Math.sin(rad), h * 0.44 * Math.cos(rad))
-              : (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad))) * 0.46;
+          const ext = getDirectionalExtents(i, w, h, rad);
 
-          const minX = contRect.left + halfSpanX + 8 - origCenter.x;
-          const maxX = contRect.right - halfSpanX - 8 - origCenter.x;
-          const minY = contRect.top + 68 + halfSpanY - origCenter.y;
-          const maxY = groundY - halfSpanY - origCenter.y;
+          const minX = contRect.left + ext.left + 8 - origCenter.x;
+          const maxX = contRect.right - ext.right - 8 - origCenter.x;
+          const minY = contRect.top + 68 + ext.up - origCenter.y;
+          const maxY = groundY - ext.down - origCenter.y;
 
           metrics[i] = {
-            hx: halfSpanX,
-            hy: halfSpanY,
+            w,
+            h,
             ox: origCenter.x,
             oy: origCenter.y,
             minX,
@@ -261,16 +556,8 @@ export function Interactive404() {
               }
 
               const newRad = (b.angle * Math.PI) / 180;
-              const newHalfSpanY =
-                i === 1
-                  ? Math.hypot(
-                      w * 0.45 * Math.sin(newRad),
-                      h * 0.44 * Math.cos(newRad),
-                    )
-                  : (Math.abs(w * Math.sin(newRad)) +
-                      Math.abs(h * Math.cos(newRad))) *
-                    0.46;
-              const newMaxY = groundY - newHalfSpanY - origCenter.y;
+              const newExt = getDirectionalExtents(i, w, h, newRad);
+              const newMaxY = groundY - newExt.down - origCenter.y;
 
               const newRotX =
                 b.grabLocalX * Math.cos(newRad) -
@@ -315,7 +602,46 @@ export function Interactive404() {
                 b.vy = 0;
               }
               b.vx *= 0.84;
-              b.omega *= 0.82;
+
+              if (!reducedMotionRef.current) {
+                const curRad = (b.angle * Math.PI) / 180;
+                if (i === 1) {
+                  const stableAngle =
+                    Math.round((b.angle - b.baseAngle) / 180) * 180 +
+                    b.baseAngle;
+                  const diff = stableAngle - b.angle;
+                  b.omega = (b.omega + diff * 0.045) * 0.82;
+                  if (Math.abs(diff) < 0.35 && Math.abs(b.omega) < 0.08) {
+                    b.angle = stableAngle;
+                    b.omega = 0;
+                  }
+                } else {
+                  const torque = getFourGroundTorque(w, h, curRad);
+                  if (torque === 0) {
+                    b.omega *= 0.55;
+                    if (Math.abs(b.omega) < 0.12) {
+                      b.omega = 0;
+                    }
+                  } else {
+                    b.omega = (b.omega + torque) * 0.86;
+                  }
+                }
+                const newRad = (b.angle * Math.PI) / 180;
+                const newExt = getDirectionalExtents(i, w, h, newRad);
+                const newMaxY = groundY - newExt.down - origCenter.y;
+                b.y = newMaxY;
+                metrics[i] = {
+                  w,
+                  h,
+                  ox: origCenter.x,
+                  oy: origCenter.y,
+                  minX: contRect.left + newExt.left + 8 - origCenter.x,
+                  maxX: contRect.right - newExt.right - 8 - origCenter.x,
+                  minY: contRect.top + 68 + newExt.up - origCenter.y,
+                  maxY: newMaxY,
+                };
+              }
+
               if (
                 Math.abs(b.vx) < 0.05 &&
                 Math.abs(b.vy) < 0.05 &&
@@ -361,86 +687,95 @@ export function Interactive404() {
           }
         }
 
-        for (let i = 0; i < 3; i++) {
-          for (let j = i + 1; j < 3; j++) {
-            const mi = metrics[i];
-            const mj = metrics[j];
-            if (!mi || !mj) continue;
+        for (let iter = 0; iter < 3; iter++) {
+          for (let i = 0; i < 3; i++) {
+            for (let j = i + 1; j < 3; j++) {
+              const mi = metrics[i];
+              const mj = metrics[j];
+              if (!mi || !mj) continue;
 
-            const bi = bodies[i];
-            const bj = bodies[j];
-            if (bi.mode === "resetting" || bj.mode === "resetting") continue;
+              const bi = bodies[i];
+              const bj = bodies[j];
+              if (bi.mode === "resetting" || bj.mode === "resetting") continue;
 
-            const cix = mi.ox + bi.x;
-            const ciy = mi.oy + bi.y;
-            const cjx = mj.ox + bj.x;
-            const cjy = mj.oy + bj.y;
+              const partsI = getWorldParts(
+                i,
+                mi.ox + bi.x,
+                mi.oy + bi.y,
+                mi.w,
+                mi.h,
+                (bi.angle * Math.PI) / 180,
+              );
+              const partsJ = getWorldParts(
+                j,
+                mj.ox + bj.x,
+                mj.oy + bj.y,
+                mj.w,
+                mj.h,
+                (bj.angle * Math.PI) / 180,
+              );
 
-            const dx = cjx - cix;
-            const dy = cjy - ciy;
-            const overlapX = (mi.hx + mj.hx) * 0.86 - Math.abs(dx);
-            const overlapY = (mi.hy + mj.hy) * 0.86 - Math.abs(dy);
+              const hit = findDeepestCollision(partsI, partsJ);
 
-            if (overlapX > 0 && overlapY > 0) {
-              if (bi.mode === "rest") bi.mode = "physics";
-              if (bj.mode === "rest") bj.mode = "physics";
+              if (hit && hit.pen > 0.1) {
+                if (bi.mode === "rest") bi.mode = "physics";
+                if (bj.mode === "rest") bj.mode = "physics";
 
-              if ((i === 1 || j === 1) && henStateRef.current === "perched") {
-                setHenState("fleeing");
-                scheduleHenReturn();
-              }
+                const iFixed = bi.mode === "grabbed";
+                const jFixed = bj.mode === "grabbed";
+                const { nx, ny, pen } = hit;
 
-              const iFixed = bi.mode === "grabbed";
-              const jFixed = bj.mode === "grabbed";
-              let nx = 0;
-              let ny = 0;
-              let pen = 0;
+                const rvx = bj.vx - bi.vx;
+                const rvy = bj.vy - bi.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
 
-              if (overlapX < overlapY) {
-                nx = dx >= 0 ? 1 : -1;
-                pen = overlapX;
-              } else {
-                ny = dy >= 0 ? 1 : -1;
-                pen = overlapY;
-              }
-
-              if (iFixed && !jFixed) {
-                bj.x += nx * pen;
-                bj.y += ny * pen;
-              } else if (jFixed && !iFixed) {
-                bi.x -= nx * pen;
-                bi.y -= ny * pen;
-              } else {
-                bi.x -= nx * pen * 0.5;
-                bi.y -= ny * pen * 0.5;
-                bj.x += nx * pen * 0.5;
-                bj.y += ny * pen * 0.5;
-              }
-
-              const rvx = bj.vx - bi.vx;
-              const rvy = bj.vy - bi.vy;
-              const velAlongNormal = rvx * nx + rvy * ny;
-
-              if (velAlongNormal < 0) {
-                const restitution = 0.42;
-                const impulse = -(1 + restitution) * velAlongNormal * 0.5;
-
-                if (!iFixed) {
-                  bi.vx -= impulse * nx;
-                  bi.vy -= impulse * ny;
-                  bi.omega -= (nx * rvy - ny * rvx) * 0.08;
+                if (
+                  (i === 1 || j === 1) &&
+                  henStateRef.current === "perched" &&
+                  (Math.abs(velAlongNormal) > 1.1 || iFixed || jFixed)
+                ) {
+                  updateHenState("fleeing");
+                  scheduleHenReturn();
                 }
-                if (!jFixed) {
-                  bj.vx += impulse * nx;
-                  bj.vy += impulse * ny;
-                  bj.omega += (nx * rvy - ny * rvx) * 0.08;
-                }
-              }
 
-              bi.x = Math.max(mi.minX, Math.min(mi.maxX, bi.x));
-              bi.y = Math.max(mi.minY, Math.min(mi.maxY, bi.y));
-              bj.x = Math.max(mj.minX, Math.min(mj.maxX, bj.x));
-              bj.y = Math.max(mj.minY, Math.min(mj.maxY, bj.y));
+                if (iFixed && !jFixed) {
+                  bj.x += nx * pen;
+                  bj.y += ny * pen;
+                } else if (jFixed && !iFixed) {
+                  bi.x -= nx * pen;
+                  bi.y -= ny * pen;
+                } else {
+                  bi.x -= nx * pen * 0.5;
+                  bi.y -= ny * pen * 0.5;
+                  bj.x += nx * pen * 0.5;
+                  bj.y += ny * pen * 0.5;
+                }
+
+                if (iter === 0 && velAlongNormal < 0) {
+                  const restitution = Math.abs(velAlongNormal) > 1.2 ? 0.32 : 0;
+                  const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+
+                  if (!iFixed) {
+                    bi.vx -= impulse * nx;
+                    bi.vy -= impulse * ny;
+                    if (Math.abs(velAlongNormal) > 0.8) {
+                      bi.omega -= (nx * rvy - ny * rvx) * 0.06;
+                    }
+                  }
+                  if (!jFixed) {
+                    bj.vx += impulse * nx;
+                    bj.vy += impulse * ny;
+                    if (Math.abs(velAlongNormal) > 0.8) {
+                      bj.omega += (nx * rvy - ny * rvx) * 0.06;
+                    }
+                  }
+                }
+
+                bi.x = Math.max(mi.minX, Math.min(mi.maxX, bi.x));
+                bi.y = Math.max(mi.minY, Math.min(mi.maxY, bi.y));
+                bj.x = Math.max(mj.minX, Math.min(mj.maxX, bj.x));
+                bj.y = Math.max(mj.minY, Math.min(mj.maxY, bj.y));
+              }
             }
           }
         }
@@ -476,7 +811,7 @@ export function Interactive404() {
     if (idx === 1) {
       if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-      setHenState("fleeing");
+      updateHenState("fleeing");
     }
 
     if (!origCentersRef.current[idx]) {
@@ -563,7 +898,7 @@ export function Interactive404() {
     else if (e.key === "0" || e.key === "Escape") {
       e.preventDefault();
       b.mode = "resetting";
-      if (idx === 1) setHenState("perched");
+      if (idx === 1) updateHenState("perched");
       return;
     } else {
       return;
@@ -571,7 +906,7 @@ export function Interactive404() {
 
     e.preventDefault();
     if (idx === 1) {
-      setHenState("fleeing");
+      updateHenState("fleeing");
       scheduleHenReturn();
     }
     b.mode = "physics";
@@ -585,7 +920,7 @@ export function Interactive404() {
       b.mode = "resetting";
     });
     setEggPos({ x: 0, y: 0 });
-    setHenState("perched");
+    updateHenState("perched");
     setHasMoved(false);
   };
 
