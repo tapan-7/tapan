@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useRef } from "react";
+import { motion, AnimatePresence, useMotionValue } from "framer-motion";
 
 export type HenState = "perched" | "fleeing" | "returning";
 
@@ -39,70 +39,142 @@ export function InkHen({
   const isFleeing = state === "fleeing";
   const isReturning = state === "returning";
   const isMoving = isFleeing || isReturning;
-  const {
-    jumpLandX,
-    offscreenX,
-    arcDuration,
-    runDuration,
-    totalDuration,
-  } = getHenTripTimings(targetX);
+  const { jumpLandX, offscreenX, arcDuration } = getHenTripTimings(targetX);
+
+  const mx = useMotionValue(targetX);
+  const my = useMotionValue(targetY);
+  const mRotate = useMotionValue(0);
+  const poseRef = useRef({ x: targetX, y: targetY, rotate: 0 });
+
+  useEffect(() => {
+    if (state === "perched") {
+      poseRef.current = { x: targetX, y: targetY, rotate: 0 };
+      mx.set(targetX);
+      my.set(targetY);
+      mRotate.set(0);
+      return;
+    }
+
+    if (reducedMotion) {
+      if (state === "fleeing") {
+        poseRef.current = { x: offscreenX, y: groundDropY, rotate: 0 };
+        mx.set(offscreenX);
+        my.set(groundDropY);
+        mRotate.set(0);
+      } else {
+        poseRef.current = { x: targetX, y: targetY, rotate: 0 };
+        mx.set(targetX);
+        my.set(targetY);
+        mRotate.set(0);
+      }
+      return;
+    }
+
+    let rafId = 0;
+    const startX = poseRef.current.x;
+    const startY = poseRef.current.y;
+    const startTime = performance.now();
+
+    if (state === "fleeing") {
+      const alreadyOnGround = startY >= groundDropY - 8;
+      const landX = alreadyOnGround ? startX : Math.min(offscreenX, startX + 225);
+      const jumpDur = alreadyOnGround ? 0 : arcDuration;
+      const peakY = Math.min(startY, groundDropY) - 48;
+      const runDist = Math.max(0, offscreenX - landX);
+      const runDur = runDist / RUN_SPEED;
+      const totalDur = jumpDur + runDur;
+
+      const step = (now: number) => {
+        const elapsed = (now - startTime) / 1000;
+        let nx = offscreenX;
+        let ny = groundDropY;
+        let nrot = 8;
+
+        if (elapsed < jumpDur && jumpDur > 0) {
+          const u = elapsed / jumpDur;
+          nx = startX + (landX - startX) * u;
+          if (u < 0.5) {
+            const p = u * 2;
+            const e = 1 - (1 - p) * (1 - p);
+            ny = startY + (peakY - startY) * e;
+            nrot = -14 * e;
+          } else {
+            const p = (u - 0.5) * 2;
+            const e = p * p;
+            ny = peakY + (groundDropY - peakY) * e;
+            nrot = -14 + 20 * e;
+          }
+        } else if (elapsed < totalDur && runDur > 0) {
+          const u = (elapsed - jumpDur) / runDur;
+          nx = landX + (offscreenX - landX) * u;
+          ny = groundDropY;
+          nrot = 6 + 2 * u;
+        }
+
+        poseRef.current = { x: nx, y: ny, rotate: nrot };
+        mx.set(nx);
+        my.set(ny);
+        mRotate.set(nrot);
+
+        if (elapsed < totalDur) {
+          rafId = requestAnimationFrame(step);
+        }
+      };
+
+      rafId = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    const retStartX = Math.max(startX, jumpLandX + 40);
+    const runDist = Math.max(0, retStartX - jumpLandX);
+    const runDur = runDist / RUN_SPEED;
+    const totalDur = runDur + arcDuration;
+    const peakY = Math.min(targetY, groundDropY) - 48;
+
+    const step = (now: number) => {
+      const elapsed = (now - startTime) / 1000;
+      let nx = targetX;
+      let ny = targetY;
+      let nrot = 0;
+
+      if (elapsed < runDur && runDur > 0) {
+        const u = elapsed / runDur;
+        nx = retStartX + (jumpLandX - retStartX) * u;
+        ny = groundDropY;
+        nrot = 8 - 4 * u;
+      } else if (elapsed < totalDur) {
+        const u = (elapsed - runDur) / arcDuration;
+        nx = jumpLandX + (targetX - jumpLandX) * u;
+        if (u < 0.5) {
+          const p = u * 2;
+          const e = 1 - (1 - p) * (1 - p);
+          ny = groundDropY + (peakY - groundDropY) * e;
+          nrot = 4 - 14 * e;
+        } else {
+          const p = (u - 0.5) * 2;
+          const e = p * p;
+          ny = peakY + (targetY - peakY) * e;
+          nrot = -10 + 10 * e;
+        }
+      }
+
+      poseRef.current = { x: nx, y: ny, rotate: nrot };
+      mx.set(nx);
+      my.set(ny);
+      mRotate.set(nrot);
+
+      if (elapsed < totalDur) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [state, targetX, targetY, groundDropY, reducedMotion, jumpLandX, offscreenX, arcDuration, mx, my, mRotate]);
 
   return (
     <motion.div
-      initial={{ x: targetX, y: targetY, opacity: 1, rotate: 0 }}
-      animate={
-        isFleeing
-          ? reducedMotion
-            ? { x: offscreenX, y: groundDropY, opacity: 1, rotate: 0 }
-            : {
-                x: [targetX, targetX + 105, jumpLandX, offscreenX],
-                y: [targetY, targetY - 48, groundDropY, groundDropY],
-                rotate: [0, -14, 6, 8],
-                opacity: 1,
-              }
-          : isReturning
-            ? reducedMotion
-              ? { x: targetX, y: targetY, opacity: 1, rotate: 0 }
-              : {
-                  x: [offscreenX, jumpLandX, targetX + 105, targetX],
-                  y: [groundDropY, groundDropY, targetY - 48, targetY],
-                  rotate: [8, 4, -10, 0],
-                  opacity: 1,
-                }
-            : {
-                x: targetX,
-                y: targetY,
-                opacity: 1,
-                rotate: 0,
-              }
-      }
-      transition={
-        isFleeing
-          ? {
-              duration: reducedMotion ? 0.2 : totalDuration,
-              times: [
-                0,
-                (arcDuration * 0.5) / totalDuration,
-                arcDuration / totalDuration,
-                1,
-              ],
-              ease: ["easeOut", "easeIn", "linear"],
-            }
-          : isReturning
-            ? {
-                duration: reducedMotion ? 0.2 : totalDuration,
-                times: [
-                  0,
-                  runDuration / totalDuration,
-                  (runDuration + arcDuration * 0.5) / totalDuration,
-                  1,
-                ],
-                ease: ["linear", "easeOut", "easeIn"],
-              }
-            : {
-                duration: 0,
-              }
-      }
+      style={{ x: mx, y: my, rotate: mRotate }}
       className="pointer-events-none relative w-16 h-16 sm:w-20 sm:h-20 select-none"
       aria-hidden="true"
     >
