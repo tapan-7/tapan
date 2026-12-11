@@ -779,16 +779,36 @@ export function Interactive404() {
                 }
 
                 if (iFixed && !jFixed) {
-                  bj.x += nx * pen;
-                  bj.y += ny * pen;
+                  const targetJx = bj.x + nx * pen;
+                  const targetJy = bj.y + ny * pen;
+                  const clampedJx = Math.max(mj.minX, Math.min(mj.maxX, targetJx));
+                  const clampedJy = Math.max(mj.minY, Math.min(mj.maxY, targetJy));
+                  bj.x = clampedJx;
+                  bj.y = clampedJy;
+                  bi.x += clampedJx - targetJx;
+                  bi.y += clampedJy - targetJy;
                 } else if (jFixed && !iFixed) {
-                  bi.x -= nx * pen;
-                  bi.y -= ny * pen;
+                  const targetIx = bi.x - nx * pen;
+                  const targetIy = bi.y - ny * pen;
+                  const clampedIx = Math.max(mi.minX, Math.min(mi.maxX, targetIx));
+                  const clampedIy = Math.max(mi.minY, Math.min(mi.maxY, targetIy));
+                  bi.x = clampedIx;
+                  bi.y = clampedIy;
+                  bj.x += clampedIx - targetIx;
+                  bj.y += clampedIy - targetIy;
                 } else {
-                  bi.x -= nx * pen * 0.5;
-                  bi.y -= ny * pen * 0.5;
-                  bj.x += nx * pen * 0.5;
-                  bj.y += ny * pen * 0.5;
+                  const targetIx = bi.x - nx * pen * 0.5;
+                  const targetIy = bi.y - ny * pen * 0.5;
+                  const targetJx = bj.x + nx * pen * 0.5;
+                  const targetJy = bj.y + ny * pen * 0.5;
+                  const clampedIx = Math.max(mi.minX, Math.min(mi.maxX, targetIx));
+                  const clampedIy = Math.max(mi.minY, Math.min(mi.maxY, targetIy));
+                  const clampedJx = Math.max(mj.minX, Math.min(mj.maxX, targetJx));
+                  const clampedJy = Math.max(mj.minY, Math.min(mj.maxY, targetJy));
+                  bi.x = clampedIx + (clampedJx - targetJx);
+                  bi.y = clampedIy + (clampedJy - targetJy);
+                  bj.x = clampedJx + (clampedIx - targetIx);
+                  bj.y = clampedJy + (clampedIy - targetIy);
                 }
 
                 if (iter === 0 && velAlongNormal < 0) {
