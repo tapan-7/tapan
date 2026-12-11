@@ -351,6 +351,11 @@ export function Interactive404() {
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const henStateRef = useRef<HenState>("perched");
+  const returningTargetRef = useRef<{ x: number; y: number; angle: number }>({
+    x: 0,
+    y: 0,
+    angle: -3,
+  });
 
   const updateHenState = (next: HenState) => {
     henStateRef.current = next;
@@ -436,6 +441,7 @@ export function Interactive404() {
 
       const nextX = egg.x + topOffsetX;
       const nextY = egg.y + topOffsetY;
+      returningTargetRef.current = { x: egg.x, y: egg.y, angle: egg.angle };
       setEggPos({ x: nextX, y: nextY });
       updateHenState("returning");
       const { totalDuration } = getHenTripTimings(nextX);
@@ -443,6 +449,11 @@ export function Interactive404() {
         ? 250
         : Math.round(totalDuration * 1000) + 50;
       settleTimerRef.current = setTimeout(() => {
+        returningTargetRef.current = {
+          x: bodiesRef.current[1].x,
+          y: bodiesRef.current[1].y,
+          angle: bodiesRef.current[1].angle,
+        };
         updateHenState("perched");
       }, settleDelayMs);
     }, 3800);
@@ -694,7 +705,29 @@ export function Interactive404() {
         }
 
         for (let iter = 0; iter < 3; iter++) {
-          for (let i = 0; i < 3; i++) {
+          const eggBody = bodies[1];
+        if (
+          eggBody.mode !== "resetting" &&
+          (henStateRef.current === "perched" ||
+            henStateRef.current === "returning")
+        ) {
+          const eggMoved =
+            Math.hypot(
+              eggBody.x - returningTargetRef.current.x,
+              eggBody.y - returningTargetRef.current.y,
+            ) > 1.5 ||
+            Math.abs(eggBody.angle - returningTargetRef.current.angle) > 1.5;
+          const eggFast =
+            Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
+            Math.abs(eggBody.omega) > 0.35 ||
+            eggBody.mode === "grabbed";
+          if (eggMoved || eggFast) {
+            updateHenState("fleeing");
+            scheduleHenReturn();
+          }
+        }
+
+        for (let i = 0; i < 3; i++) {
             for (let j = i + 1; j < 3; j++) {
               const mi = metrics[i];
               const mj = metrics[j];
@@ -737,7 +770,8 @@ export function Interactive404() {
 
                 if (
                   (i === 1 || j === 1) &&
-                  henStateRef.current === "perched" &&
+                  (henStateRef.current === "perched" ||
+                    henStateRef.current === "returning") &&
                   (Math.abs(velAlongNormal) > 1.1 || iFixed || jFixed)
                 ) {
                   updateHenState("fleeing");
@@ -783,6 +817,28 @@ export function Interactive404() {
                 bj.y = Math.max(mj.minY, Math.min(mj.maxY, bj.y));
               }
             }
+          }
+        }
+
+        const eggBody = bodies[1];
+        if (
+          eggBody.mode !== "resetting" &&
+          (henStateRef.current === "perched" ||
+            henStateRef.current === "returning")
+        ) {
+          const eggMoved =
+            Math.hypot(
+              eggBody.x - returningTargetRef.current.x,
+              eggBody.y - returningTargetRef.current.y,
+            ) > 1.5 ||
+            Math.abs(eggBody.angle - returningTargetRef.current.angle) > 1.5;
+          const eggFast =
+            Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
+            Math.abs(eggBody.omega) > 0.35 ||
+            eggBody.mode === "grabbed";
+          if (eggMoved || eggFast) {
+            updateHenState("fleeing");
+            scheduleHenReturn();
           }
         }
 
@@ -904,7 +960,10 @@ export function Interactive404() {
     else if (e.key === "0" || e.key === "Escape") {
       e.preventDefault();
       b.mode = "resetting";
-      if (idx === 1) updateHenState("perched");
+      if (idx === 1) {
+        returningTargetRef.current = { x: 0, y: 0, angle: -3 };
+        updateHenState("perched");
+      }
       return;
     } else {
       return;
@@ -925,6 +984,7 @@ export function Interactive404() {
     bodiesRef.current.forEach((b) => {
       b.mode = "resetting";
     });
+    returningTargetRef.current = { x: 0, y: 0, angle: -3 };
     setEggPos({ x: 0, y: 0 });
     updateHenState("perched");
     setHasMoved(false);
