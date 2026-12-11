@@ -5,6 +5,24 @@ import { motion, AnimatePresence } from "framer-motion";
 
 export type HenState = "perched" | "fleeing" | "returning";
 
+const ARC_DURATION = 0.55;
+const RUN_SPEED = 480;
+
+export function getHenTripTimings(targetX: number) {
+  const jumpLandX = targetX + 225;
+  const offscreenX = Math.max(jumpLandX + 160, 1100);
+  const runDist = offscreenX - jumpLandX;
+  const runDuration = runDist / RUN_SPEED;
+  const totalDuration = ARC_DURATION + runDuration;
+  return {
+    jumpLandX,
+    offscreenX,
+    arcDuration: ARC_DURATION,
+    runDuration,
+    totalDuration,
+  };
+}
+
 export function InkHen({
   state,
   reducedMotion,
@@ -21,6 +39,13 @@ export function InkHen({
   const isFleeing = state === "fleeing";
   const isReturning = state === "returning";
   const isMoving = isFleeing || isReturning;
+  const {
+    jumpLandX,
+    offscreenX,
+    arcDuration,
+    runDuration,
+    totalDuration,
+  } = getHenTripTimings(targetX);
 
   return (
     <motion.div
@@ -28,9 +53,9 @@ export function InkHen({
       animate={
         isFleeing
           ? reducedMotion
-            ? { x: 1100, y: groundDropY, opacity: 1, rotate: 0 }
+            ? { x: offscreenX, y: groundDropY, opacity: 1, rotate: 0 }
             : {
-                x: [targetX, targetX + 105, targetX + 225, 1100],
+                x: [targetX, targetX + 105, jumpLandX, offscreenX],
                 y: [targetY, targetY - 48, groundDropY, groundDropY],
                 rotate: [0, -14, 6, 8],
                 opacity: 1,
@@ -39,7 +64,7 @@ export function InkHen({
             ? reducedMotion
               ? { x: targetX, y: targetY, opacity: 1, rotate: 0 }
               : {
-                  x: [1100, targetX + 225, targetX + 105, targetX],
+                  x: [offscreenX, jumpLandX, targetX + 105, targetX],
                   y: [groundDropY, groundDropY, targetY - 48, targetY],
                   rotate: [8, 4, -10, 0],
                   opacity: 1,
@@ -54,14 +79,24 @@ export function InkHen({
       transition={
         isFleeing
           ? {
-              duration: reducedMotion ? 0.2 : 2.1,
-              times: [0, 0.22, 0.44, 1],
+              duration: reducedMotion ? 0.2 : totalDuration,
+              times: [
+                0,
+                (arcDuration * 0.5) / totalDuration,
+                arcDuration / totalDuration,
+                1,
+              ],
               ease: ["easeOut", "easeIn", "linear"],
             }
           : isReturning
             ? {
-                duration: reducedMotion ? 0.2 : 2.0,
-                times: [0, 0.56, 0.78, 1],
+                duration: reducedMotion ? 0.2 : totalDuration,
+                times: [
+                  0,
+                  runDuration / totalDuration,
+                  (runDuration + arcDuration * 0.5) / totalDuration,
+                  1,
+                ],
                 ease: ["linear", "easeOut", "easeIn"],
               }
             : {

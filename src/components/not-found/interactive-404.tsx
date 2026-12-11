@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Home, RotateCcw } from "lucide-react";
 import { LiquidWave } from "@/components/ui/liquid-wave";
-import { InkHen, HenState } from "@/components/not-found/ink-hen";
+import { InkHen, HenState, getHenTripTimings } from "@/components/not-found/ink-hen";
 
 interface BodyState {
   x: number;
@@ -434,11 +434,17 @@ export function Interactive404() {
         topOffsetY = baseTopY - curTopY;
       }
 
-      setEggPos({ x: egg.x + topOffsetX, y: egg.y + topOffsetY });
+      const nextX = egg.x + topOffsetX;
+      const nextY = egg.y + topOffsetY;
+      setEggPos({ x: nextX, y: nextY });
       updateHenState("returning");
+      const { totalDuration } = getHenTripTimings(nextX);
+      const settleDelayMs = reducedMotionRef.current
+        ? 250
+        : Math.round(totalDuration * 1000) + 50;
       settleTimerRef.current = setTimeout(() => {
         updateHenState("perched");
-      }, 2050);
+      }, settleDelayMs);
     }, 3800);
   };
 
