@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { ArrowUp } from "lucide-react";
 import { LiquidWave } from "@/components/ui/liquid-wave";
 import { Logo } from "@/components/ui/logo";
@@ -8,7 +9,12 @@ import portfolioData from "@/constant/portfolio-data.json";
 import { NAV_LINKS } from "@/constant/navigation";
 
 export default function Footer() {
+  const pathname = usePathname();
   const { profile } = portfolioData;
+
+  if (pathname !== "/") {
+    return null;
+  }
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });

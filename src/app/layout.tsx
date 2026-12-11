@@ -58,8 +58,8 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <ClientEffects />
-          <WebsiteLoader />
+          {/* <ClientEffects /> */}
+          {/* <WebsiteLoader /> */}
           <SmoothScrollProvider>
             <Navbar />
             <PageWrapper>

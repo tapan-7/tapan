@@ -1,0 +1,719 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { ArrowUpRight, Home, RotateCcw } from "lucide-react";
+import { LiquidWave } from "@/components/ui/liquid-wave";
+import { InkHen, HenState } from "@/components/not-found/ink-hen";
+
+interface BodyState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  omega: number;
+  baseAngle: number;
+  mode: "rest" | "grabbed" | "physics" | "resetting";
+  grabLocalX: number;
+  grabLocalY: number;
+  cursorX: number;
+  cursorY: number;
+  pointerId: number;
+  lastClientX: number;
+  lastClientY: number;
+  lastTime: number;
+}
+
+function createInitialBodies(): BodyState[] {
+  return [
+    {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      omega: 0,
+      baseAngle: 0,
+      mode: "rest",
+      grabLocalX: 0,
+      grabLocalY: 0,
+      cursorX: 0,
+      cursorY: 0,
+      pointerId: -1,
+      lastClientX: 0,
+      lastClientY: 0,
+      lastTime: 0,
+    },
+    {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      angle: -3,
+      omega: 0,
+      baseAngle: -3,
+      mode: "rest",
+      grabLocalX: 0,
+      grabLocalY: 0,
+      cursorX: 0,
+      cursorY: 0,
+      pointerId: -1,
+      lastClientX: 0,
+      lastClientY: 0,
+      lastTime: 0,
+    },
+    {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      omega: 0,
+      baseAngle: 0,
+      mode: "rest",
+      grabLocalX: 0,
+      grabLocalY: 0,
+      cursorX: 0,
+      cursorY: 0,
+      pointerId: -1,
+      lastClientX: 0,
+      lastClientY: 0,
+      lastTime: 0,
+    },
+  ];
+}
+
+export function Interactive404() {
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [hasMoved, setHasMoved] = useState(false);
+  const [grabbingIdx, setGrabbingIdx] = useState<number | null>(null);
+  const [henState, setHenState] = useState<HenState>("perched");
+
+  const containerRef = useRef<HTMLElement>(null);
+  const groundLineRef = useRef<HTMLDivElement>(null);
+  const digitRefs = useRef<Array<HTMLDivElement | null>>([null, null, null]);
+  const origCentersRef = useRef<Array<{ x: number; y: number } | null>>([
+    null,
+    null,
+    null,
+  ]);
+  const bodiesRef = useRef<BodyState[]>(createInitialBodies());
+  const reducedMotionRef = useRef(false);
+
+  useEffect(() => {
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    const updateMotion = () => {
+      setReducedMotion(motionQuery.matches);
+      reducedMotionRef.current = motionQuery.matches;
+    };
+
+    updateMotion();
+    motionQuery.addEventListener("change", updateMotion);
+
+    const clearCenters = () => {
+      origCentersRef.current = [null, null, null];
+    };
+    window.addEventListener("resize", clearCenters);
+
+    return () => {
+      motionQuery.removeEventListener("change", updateMotion);
+      window.removeEventListener("resize", clearCenters);
+    };
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const tick = () => {
+      const container = containerRef.current;
+      const groundLine = groundLineRef.current;
+
+      if (container && groundLine) {
+        const contRect = container.getBoundingClientRect();
+        const groundRect = groundLine.getBoundingClientRect();
+        const groundY = groundRect.top + groundRect.height * 0.54;
+        const bodies = bodiesRef.current;
+
+        for (let i = 0; i < 3; i++) {
+          const el = digitRefs.current[i];
+          const b = bodies[i];
+          if (!el) continue;
+
+          if (!origCentersRef.current[i]) {
+            const r = el.getBoundingClientRect();
+            origCentersRef.current[i] = {
+              x: r.left + r.width * 0.5 - b.x,
+              y: r.top + r.height * 0.5 - b.y,
+            };
+          }
+
+          const origCenter = origCentersRef.current[i]!;
+          const w = el.offsetWidth;
+          const h = el.offsetHeight;
+          const halfSpanY = h * 0.46;
+
+          const minX = contRect.left + w * 0.35 - origCenter.x;
+          const maxX = contRect.right - w * 0.35 - origCenter.x;
+          const minY = contRect.top + 68 + halfSpanY - origCenter.y;
+          const maxY = groundY - halfSpanY - origCenter.y;
+
+          if (b.mode === "grabbed") {
+            if (!reducedMotionRef.current) {
+              const rad = (b.angle * Math.PI) / 180;
+              const swingForce =
+                (-b.vx * Math.cos(rad) - b.vy * Math.sin(rad)) * 0.14;
+              const gravityRestore =
+                (b.grabLocalX * Math.cos(rad) - b.grabLocalY * Math.sin(rad)) *
+                -0.011;
+
+              b.omega = (b.omega + swingForce + gravityRestore) * 0.91;
+              b.angle += b.omega;
+
+              const newRad = (b.angle * Math.PI) / 180;
+              const newRotX =
+                b.grabLocalX * Math.cos(newRad) -
+                b.grabLocalY * Math.sin(newRad);
+              const newRotY =
+                b.grabLocalX * Math.sin(newRad) +
+                b.grabLocalY * Math.cos(newRad);
+
+              b.x = b.cursorX - origCenter.x - newRotX;
+              b.y = b.cursorY - origCenter.y - newRotY;
+            } else {
+              b.x = b.cursorX - origCenter.x - b.grabLocalX;
+              b.y = b.cursorY - origCenter.y - b.grabLocalY;
+            }
+
+            b.x = Math.max(minX, Math.min(maxX, b.x));
+            b.y = Math.max(minY, Math.min(maxY, b.y));
+          } else if (b.mode === "physics") {
+            if (!reducedMotionRef.current) {
+              b.vy += 0.44;
+              b.vx *= 0.992;
+              b.vy *= 0.996;
+              b.omega *= 0.97;
+            }
+
+            b.x += b.vx;
+            b.y += b.vy;
+            b.angle += b.omega;
+
+            if (b.y >= maxY) {
+              b.y = maxY;
+              if (Math.abs(b.vy) > 1.2) {
+                b.vy = -b.vy * 0.36;
+                b.omega += b.vx * 0.14;
+              } else {
+                b.vy = 0;
+              }
+              b.vx *= 0.84;
+              b.omega *= 0.82;
+              if (
+                Math.abs(b.vx) < 0.05 &&
+                Math.abs(b.vy) < 0.05 &&
+                Math.abs(b.omega) < 0.08
+              ) {
+                b.vx = 0;
+                b.vy = 0;
+                b.omega = 0;
+              }
+            }
+
+            if (b.y < minY) {
+              b.y = minY;
+              b.vy = Math.abs(b.vy) * 0.4;
+            }
+            if (b.x < minX) {
+              b.x = minX;
+              b.vx = Math.abs(b.vx) * 0.45;
+              b.omega -= b.vy * 0.12;
+            }
+            if (b.x > maxX) {
+              b.x = maxX;
+              b.vx = -Math.abs(b.vx) * 0.45;
+              b.omega += b.vy * 0.12;
+            }
+          } else if (b.mode === "resetting") {
+            b.x += (0 - b.x) * 0.16;
+            b.y += (0 - b.y) * 0.16;
+            b.angle += (b.baseAngle - b.angle) * 0.16;
+            b.vx = 0;
+            b.vy = 0;
+            b.omega = 0;
+            if (
+              Math.abs(b.x) < 0.4 &&
+              Math.abs(b.y) < 0.4 &&
+              Math.abs(b.angle - b.baseAngle) < 0.3
+            ) {
+              b.x = 0;
+              b.y = 0;
+              b.angle = b.baseAngle;
+              b.mode = "rest";
+            }
+          }
+
+          el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(
+            1,
+          )}px, 0) rotate(${b.angle.toFixed(2)}deg)`;
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  const handlePointerDown = (
+    idx: number,
+    e: React.PointerEvent<SVGPathElement>,
+  ) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    e.stopPropagation();
+
+    const el = digitRefs.current[idx];
+    const b = bodiesRef.current[idx];
+    if (!el || !b) return;
+
+    if (idx === 1) {
+      setHenState("fleeing");
+    }
+
+    if (!origCentersRef.current[idx]) {
+      const r = el.getBoundingClientRect();
+      origCentersRef.current[idx] = {
+        x: r.left + r.width * 0.5 - b.x,
+        y: r.top + r.height * 0.5 - b.y,
+      };
+    }
+
+    const origCenter = origCentersRef.current[idx]!;
+    const currentCenterX = origCenter.x + b.x;
+    const currentCenterY = origCenter.y + b.y;
+    const dx = e.clientX - currentCenterX;
+    const dy = e.clientY - currentCenterY;
+
+    const rad = (-b.angle * Math.PI) / 180;
+    b.grabLocalX = dx * Math.cos(rad) - dy * Math.sin(rad);
+    b.grabLocalY = dx * Math.sin(rad) + dy * Math.cos(rad);
+    b.cursorX = e.clientX;
+    b.cursorY = e.clientY;
+    b.mode = "grabbed";
+    b.pointerId = e.pointerId;
+    b.lastClientX = e.clientX;
+    b.lastClientY = e.clientY;
+    b.lastTime = performance.now();
+    b.vx = 0;
+    b.vy = 0;
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setGrabbingIdx(idx);
+    setHasMoved(true);
+  };
+
+  const handlePointerMove = (
+    idx: number,
+    e: React.PointerEvent<SVGPathElement>,
+  ) => {
+    const b = bodiesRef.current[idx];
+    if (!b || b.mode !== "grabbed" || e.pointerId !== b.pointerId) return;
+
+    const now = performance.now();
+    const dt = Math.max(1, now - b.lastTime);
+    b.vx = ((e.clientX - b.lastClientX) / dt) * 14;
+    b.vy = ((e.clientY - b.lastClientY) / dt) * 14;
+    b.cursorX = e.clientX;
+    b.cursorY = e.clientY;
+    b.lastClientX = e.clientX;
+    b.lastClientY = e.clientY;
+    b.lastTime = now;
+  };
+
+  const handlePointerUp = (
+    idx: number,
+    e: React.PointerEvent<SVGPathElement>,
+  ) => {
+    const b = bodiesRef.current[idx];
+    if (!b || b.mode !== "grabbed" || e.pointerId !== b.pointerId) return;
+
+    b.pointerId = -1;
+    b.vx = Math.max(-16, Math.min(16, b.vx));
+    b.vy = Math.max(-16, Math.min(16, b.vy));
+    b.omega = Math.max(-5, Math.min(5, b.omega));
+    b.mode = "physics";
+    setGrabbingIdx(null);
+  };
+
+  const handleKeyDown = (
+    idx: number,
+    e: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    const b = bodiesRef.current[idx];
+    if (!b) return;
+    const step = e.shiftKey ? 24 : 10;
+
+    if (e.key === "ArrowLeft") b.vx = -step * 0.45;
+    else if (e.key === "ArrowRight") b.vx = step * 0.45;
+    else if (e.key === "ArrowUp") b.vy = -step * 0.55;
+    else if (e.key === "ArrowDown") b.vy = step * 0.35;
+    else if (e.key === "0" || e.key === "Escape") {
+      e.preventDefault();
+      b.mode = "resetting";
+      if (idx === 1) setHenState("perched");
+      return;
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    if (idx === 1) setHenState("fleeing");
+    b.mode = "physics";
+    setHasMoved(true);
+  };
+
+  const handleReset = () => {
+    bodiesRef.current.forEach((b) => {
+      b.mode = "resetting";
+    });
+    setHenState("perched");
+    setHasMoved(false);
+  };
+
+  return (
+    <motion.section
+      ref={containerRef}
+      initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reducedMotion ? 0 : 0.6 }}
+      className="fixed inset-0 z-30 h-[100dvh] w-full overflow-hidden flex flex-col justify-between pt-20 pb-0 px-6 sm:px-10 md:px-16 bg-background"
+    >
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 h-44 sm:h-52 z-10"
+        style={{
+          background:
+            "linear-gradient(to top, hsl(var(--foreground) / 0.14) 0%, hsl(var(--foreground) / 0.06) 45%, transparent 100%)",
+        }}
+        aria-hidden="true"
+      />
+      <div className="fixed top-0 left-0 right-0 z-[75] pointer-events-none">
+        <div className="w-full max-w-7xl mx-auto px-6 sm:px-10 py-5 sm:py-7 flex items-center justify-end">
+          <div className="pointer-events-auto mr-[7.25rem] flex items-center gap-2 sm:gap-2.5 h-12">
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={!hasMoved}
+              aria-label="Reset layout"
+              className={`group relative overflow-hidden inline-flex items-center justify-center gap-1.5 w-12 h-12 rounded-full border text-xs font-mono uppercase tracking-wider transition-all duration-300 ${
+                hasMoved
+                  ? "border-border/80 bg-background/80 backdrop-blur-md text-foreground hover:border-foreground/40 cursor-pointer opacity-100"
+                  : "border-border/50 bg-background/50 text-muted-foreground/50 cursor-default opacity-55"
+              }`}
+            >
+              {hasMoved && <LiquidWave />}
+              <span
+                className={`relative z-10 flex items-center justify-center transition-colors duration-200 ${
+                  hasMoved
+                    ? "group-hover:text-background group-data-[wave-active=true]:text-background"
+                    : ""
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </span>
+            </button>
+
+            <Link
+              href="/"
+              className="group relative overflow-hidden inline-flex items-center justify-center gap-1.5 w-12 h-12 rounded-full bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
+            >
+              <LiquidWave color="foreground" />
+              <span className="relative z-10 flex items-center gap-1.5 group-hover:text-background group-data-[wave-active=true]:text-background transition-colors duration-200">
+                <Home className="w-3.5 h-3.5" />
+              </span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative z-30 max-w-6xl mx-auto w-full pt-2 flex items-start justify-start pointer-events-none">
+        <div className="space-y-1">
+          <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+            404 // NOT FOUND
+          </p>
+          <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground/75">
+            A LITTLE DETOUR. NOTHING TO WORRY ABOUT.
+          </p>
+        </div>
+      </div>
+
+      <div className="relative z-30 max-w-5xl mx-auto w-full mt-auto mb-0 flex flex-col items-center justify-end pointer-events-none">
+        <div className="relative flex items-end justify-center gap-4 sm:gap-8 md:gap-10">
+          <div
+            ref={(el) => {
+              digitRefs.current[0] = el;
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="First digit 4 — grab the digit shape to move, or use arrow keys"
+            onKeyDown={(e) => handleKeyDown(0, e)}
+            className={`pointer-events-none select-none w-[27vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+              grabbingIdx === 0 ? "z-40" : "z-30"
+            }`}
+          >
+            <svg
+              viewBox="0 0 180 220"
+              className="w-full h-auto overflow-visible pointer-events-none"
+            >
+              <path
+                d="M108 12 L144 12 L144 142 L170 142 L170 174 L144 174 L144 210 L106 210 L106 174 L14 174 L14 144 L108 12 Z M106 62 L52 142 L106 142 Z"
+                fill="currentColor"
+                fillRule="evenodd"
+                onPointerDown={(e) => handlePointerDown(0, e)}
+                onPointerMove={(e) => handlePointerMove(0, e)}
+                onPointerUp={(e) => handlePointerUp(0, e)}
+                onPointerCancel={(e) => handlePointerUp(0, e)}
+                className={`pointer-events-auto touch-none ${
+                  grabbingIdx === 0 ? "cursor-grabbing" : "cursor-grab"
+                }`}
+              />
+            </svg>
+          </div>
+
+          <div className="relative flex flex-col items-center translate-y-1 sm:translate-y-2">
+            <div className="pointer-events-none -mb-6 sm:-mb-7 z-40">
+              <InkHen state={henState} reducedMotion={reducedMotion} />
+            </div>
+
+            <div
+              ref={(el) => {
+                digitRefs.current[1] = el;
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Flat egg-shaped zero — grab the egg shell to startle the hen, or use arrow keys"
+              onKeyDown={(e) => handleKeyDown(1, e)}
+              className={`pointer-events-none select-none w-[31vw] sm:w-[26vw] md:w-[22vw] lg:w-[19.5rem] xl:w-[21.5rem] text-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+                grabbingIdx === 1 ? "z-40" : "z-30"
+              }`}
+              style={{ transform: "rotate(-3deg)" }}
+            >
+              <svg
+                viewBox="0 0 230 155"
+                className="w-full h-auto overflow-visible pointer-events-none"
+              >
+                <path
+                  d="M220 78 C220 116 152 146 94 146 C42 146 10 117 10 78 C10 39 42 10 94 10 C152 10 220 40 220 78 Z M184 78 C184 56 138 40 94 40 C60 40 42 56 42 78 C42 100 60 116 94 116 C138 116 184 100 184 78 Z"
+                  fill="currentColor"
+                  fillRule="evenodd"
+                  onPointerDown={(e) => handlePointerDown(1, e)}
+                  onPointerMove={(e) => handlePointerMove(1, e)}
+                  onPointerUp={(e) => handlePointerUp(1, e)}
+                  onPointerCancel={(e) => handlePointerUp(1, e)}
+                  className={`pointer-events-auto touch-none ${
+                    grabbingIdx === 1 ? "cursor-grabbing" : "cursor-grab"
+                  }`}
+                />
+              </svg>
+            </div>
+          </div>
+
+          <div
+            ref={(el) => {
+              digitRefs.current[2] = el;
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="Second digit 4 — grab the digit shape to move, or use arrow keys"
+            onKeyDown={(e) => handleKeyDown(2, e)}
+            className={`pointer-events-none select-none w-[27vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+              grabbingIdx === 2 ? "z-40" : "z-30"
+            }`}
+          >
+            <svg
+              viewBox="0 0 180 220"
+              className="w-full h-auto overflow-visible pointer-events-none"
+            >
+              <path
+                d="M108 12 L144 12 L144 142 L170 142 L170 174 L144 174 L144 210 L106 210 L106 174 L14 174 L14 144 L108 12 Z M106 62 L52 142 L106 142 Z"
+                fill="currentColor"
+                fillRule="evenodd"
+                onPointerDown={(e) => handlePointerDown(2, e)}
+                onPointerMove={(e) => handlePointerMove(2, e)}
+                onPointerUp={(e) => handlePointerUp(2, e)}
+                onPointerCancel={(e) => handlePointerUp(2, e)}
+                className={`pointer-events-auto touch-none ${
+                  grabbingIdx === 2 ? "cursor-grabbing" : "cursor-grab"
+                }`}
+              />
+            </svg>
+          </div>
+        </div>
+
+        <div
+          ref={groundLineRef}
+          className="relative w-full max-w-5xl -mt-7 sm:-mt-9 pb-2 pointer-events-none"
+        >
+          <svg
+            viewBox="0 0 920 56"
+            className="w-full h-auto overflow-visible text-foreground block"
+          >
+            <defs>
+              <filter id="inkGround">
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.035"
+                  numOctaves="2"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="1.8"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            </defs>
+
+            <g filter="url(#inkGround)">
+              <path
+                d="M24 38 Q240 28 460 35 Q680 29 896 39"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                opacity="0.68"
+              />
+              <path
+                d="M68 47 Q280 41 460 45 Q650 40 848 47"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.3"
+              />
+
+              <g
+                opacity="0.26"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              >
+                <line x1="140" y1="54" x2="188" y2="54" />
+                <line x1="255" y1="62" x2="318" y2="61" />
+                <line x1="418" y1="56" x2="498" y2="56" />
+                <line x1="590" y1="64" x2="656" y2="63" />
+                <line x1="726" y1="55" x2="778" y2="55" />
+              </g>
+
+              <g stroke="currentColor" strokeLinecap="round" opacity="0.68">
+                <path
+                  d="M362 35 Q412 24 460 33 Q508 24 558 35"
+                  fill="none"
+                  strokeWidth="2.4"
+                />
+                <path
+                  d="M380 39 Q422 30 460 37 Q498 30 540 39"
+                  fill="none"
+                  strokeWidth="1.6"
+                  opacity="0.75"
+                />
+              </g>
+
+              <g>
+                <path
+                  d="M72 41 C72 22, 118 20, 122 41 Z"
+                  fill="currentColor"
+                  opacity="0.24"
+                />
+                <path
+                  d="M72 41 C72 22, 118 20, 122 41 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  opacity="0.72"
+                />
+                <path
+                  d="M114 42 C114 30, 142 29, 144 42 Z"
+                  fill="currentColor"
+                  opacity="0.18"
+                />
+                <path
+                  d="M114 42 C114 30, 142 29, 144 42 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  opacity="0.68"
+                />
+                <ellipse
+                  cx="56"
+                  cy="41"
+                  rx="11"
+                  ry="5"
+                  fill="currentColor"
+                  opacity="0.22"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                />
+              </g>
+
+              <g>
+                <path
+                  d="M784 41 C786 19, 836 18, 840 41 Z"
+                  fill="currentColor"
+                  opacity="0.24"
+                />
+                <path
+                  d="M784 41 C786 19, 836 18, 840 41 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  opacity="0.72"
+                />
+                <path
+                  d="M758 42 C759 31, 786 30, 788 42 Z"
+                  fill="currentColor"
+                  opacity="0.18"
+                />
+                <path
+                  d="M758 42 C759 31, 786 30, 788 42 Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  opacity="0.68"
+                />
+              </g>
+
+              <g
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                opacity="0.72"
+              >
+                <path
+                  d="M168 36 Q158 18 148 10 M168 36 Q170 14 172 4 M168 36 Q180 18 190 12"
+                  strokeWidth="2.1"
+                />
+                <path
+                  d="M312 34 Q304 18 296 10 M312 34 Q314 14 318 6 M312 34 Q322 20 330 14"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M608 34 Q600 18 592 12 M608 34 Q610 14 614 6 M608 34 Q620 18 628 12"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M726 36 Q716 18 708 10 M726 36 Q728 14 732 5 M726 36 Q738 18 746 12"
+                  strokeWidth="2.1"
+                />
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
