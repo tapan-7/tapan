@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Home, RotateCcw } from "lucide-react";
 import { LiquidWave } from "@/components/ui/liquid-wave";
-import { InkHen, HenState, getHenTripTimings } from "@/components/not-found/ink-hen";
+import {
+  InkHen,
+  HenState,
+  HenSurfacePoly,
+} from "@/components/not-found/ink-hen";
 
 interface BodyState {
   x: number;
@@ -352,16 +356,78 @@ export function Interactive404() {
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const henStateRef = useRef<HenState>("perched");
+  const henFledOffscreenRef = useRef(true);
   const returningTargetRef = useRef<{ x: number; y: number; angle: number }>({
     x: 0,
     y: 0,
     angle: -3,
   });
 
-  const updateHenState = (next: HenState) => {
+  const computeHenSurfacePolys = useCallback((): HenSurfacePoly[] => {
+    const eggOrig = origCentersRef.current[1];
+    const eggEl = digitRefs.current[1];
+    const groundLine = groundLineRef.current;
+    if (!eggOrig || !eggEl || !groundLine) return [];
+    const groundRect = groundLine.getBoundingClientRect();
+    const groundY = groundRect.top + groundRect.height * 0.63;
+    const dropY = Math.round(eggEl.offsetHeight * 0.86);
+    const polys: HenSurfacePoly[] = [];
+
+    for (const idx of [0, 2]) {
+      const o = bodiesRef.current[idx];
+      const oEl = digitRefs.current[idx];
+      const oOrig = origCentersRef.current[idx];
+      if (!oEl || !oOrig) continue;
+      const rad = (o.angle * Math.PI) / 180;
+      const oExt = getDirectionalExtents(
+        idx,
+        oEl.offsetWidth,
+        oEl.offsetHeight,
+        rad,
+      );
+      const worldBottom = oOrig.y + o.y + oExt.down;
+      if (worldBottom >= groundY - 58) {
+        const parts = getWorldParts(
+          idx,
+          oOrig.x + o.x,
+          oOrig.y + o.y,
+          oEl.offsetWidth,
+          oEl.offsetHeight,
+          rad,
+        );
+        for (const part of parts) {
+          polys.push(
+            part.map((pt) => ({
+              x: pt.x - eggOrig.x,
+              y: dropY - (groundY - pt.y),
+            })),
+          );
+        }
+      }
+    }
+    return polys;
+  }, []);
+
+  const updateHenState = useCallback((next: HenState) => {
     henStateRef.current = next;
+    if (next === "fleeing") {
+      henFledOffscreenRef.current = false;
+    }
     setHenState(next);
-  };
+  }, []);
+
+  const handleHenFled = useCallback(() => {
+    henFledOffscreenRef.current = true;
+  }, []);
+
+  const handleHenReturned = useCallback(() => {
+    returningTargetRef.current = {
+      x: bodiesRef.current[1].x,
+      y: bodiesRef.current[1].y,
+      angle: bodiesRef.current[1].angle,
+    };
+    updateHenState("perched");
+  }, [updateHenState]);
 
   const isEggObstructed = () => {
     const egg = bodiesRef.current[1];
@@ -399,24 +465,27 @@ export function Interactive404() {
         oRad,
       );
       const overlapX =
-        (eggExt.left + eggExt.right + oExt.left + oExt.right) * 0.42 -
-        Math.abs(ox - eggCx);
-      const overlapY =
-        (eggExt.up + eggExt.down + oExt.up + oExt.down) * 0.48 -
-        Math.abs(oy - eggCy);
-      if (overlapX > 0 && overlapY > 0 && oy < eggCy + 20) {
+        Math.abs(ox - eggCx) < (eggExt.left + eggExt.right) * 0.35;
+      const isAboveEgg =
+        oy + oExt.down <= eggCy - eggExt.up * 0.25 &&
+        oy + oExt.down >= eggCy - eggExt.up - 40;
+      if (overlapX && isAboveEgg) {
         return true;
       }
     }
     return false;
   };
 
-  const scheduleHenReturn = () => {
+  const scheduleHenReturn = (delay = 3200) => {
     if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     returnTimerRef.current = setTimeout(() => {
+      if (!henFledOffscreenRef.current) {
+        scheduleHenReturn(600);
+        return;
+      }
       if (isEggObstructed()) {
-        scheduleHenReturn();
+        scheduleHenReturn(1200);
         return;
       }
 
@@ -445,22 +514,12 @@ export function Interactive404() {
       returningTargetRef.current = { x: egg.x, y: egg.y, angle: egg.angle };
       setEggPos({ x: nextX, y: nextY });
       updateHenState("returning");
-      const { totalDuration } = getHenTripTimings(
-        nextX,
-        typeof window !== "undefined" ? window.innerWidth : 1280,
-      );
-      const settleDelayMs = reducedMotionRef.current
-        ? 250
-        : Math.round(totalDuration * 1000) + 50;
-      settleTimerRef.current = setTimeout(() => {
-        returningTargetRef.current = {
-          x: bodiesRef.current[1].x,
-          y: bodiesRef.current[1].y,
-          angle: bodiesRef.current[1].angle,
-        };
-        updateHenState("perched");
-      }, settleDelayMs);
-    }, 3800);
+      if (reducedMotionRef.current) {
+        settleTimerRef.current = setTimeout(() => {
+          handleHenReturned();
+        }, 250);
+      }
+    }, delay);
   };
 
   useEffect(() => {
@@ -1123,6 +1182,9 @@ export function Interactive404() {
                 targetY={eggPos.y}
                 groundDropY={henGroundDropY}
                 viewportWidth={viewportWidth}
+                getSurfacePolys={computeHenSurfacePolys}
+                onFled={handleHenFled}
+                onReturned={handleHenReturned}
               />
             </div>
 

@@ -5,8 +5,18 @@ import { motion, AnimatePresence, useMotionValue } from "framer-motion";
 
 export type HenState = "perched" | "fleeing" | "returning";
 
+export interface HenObstacle {
+  left: number;
+  right: number;
+  topY: number;
+}
+
+export type HenSurfacePoly = Array<{ x: number; y: number }>;
+
 const ARC_DURATION = 0.55;
-const RUN_SPEED = 480;
+const RUN_SPEED = 440;
+const CLIMB_SPEED = 240;
+const HEN_GRAVITY = 1050;
 
 export function getHenTripTimings(targetX: number, viewportWidth = 1280) {
   const jumpDist = Math.max(80, Math.min(225, Math.round(viewportWidth * 0.21)));
@@ -37,6 +47,9 @@ export function InkHen({
   targetY = 0,
   groundDropY = 185,
   viewportWidth = 1280,
+  getSurfacePolys,
+  onFled,
+  onReturned,
 }: {
   state: HenState;
   reducedMotion: boolean;
@@ -44,6 +57,9 @@ export function InkHen({
   targetY?: number;
   groundDropY?: number;
   viewportWidth?: number;
+  getSurfacePolys?: () => HenSurfacePoly[];
+  onFled?: () => void;
+  onReturned?: () => void;
 }) {
   const isFleeing = state === "fleeing";
   const isReturning = state === "returning";
@@ -76,6 +92,7 @@ export function InkHen({
         mx.set(offscreenX);
         my.set(groundDropY);
         mRotate.set(0);
+        if (onFled) onFled();
       } else {
         poseRef.current = { x: targetX, y: targetY, rotate: 0 };
         mx.set(targetX);
@@ -90,6 +107,41 @@ export function InkHen({
     const startY = poseRef.current.y;
     const startTime = performance.now();
 
+    const sampleSurface = (x: number, polys: HenSurfacePoly[]) => {
+      let bestY = groundDropY;
+      let bestSlope = 0;
+
+      for (const poly of polys) {
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i];
+          const b = poly[(i + 1) % poly.length];
+          const dx = b.x - a.x;
+          if (Math.abs(dx) < 0.5) continue;
+          if ((a.x <= x && b.x >= x) || (b.x <= x && a.x >= x)) {
+            const t = (x - a.x) / dx;
+            const ey = a.y + (b.y - a.y) * t;
+            if (ey < bestY) {
+              bestY = ey;
+              bestSlope = (b.y - a.y) / dx;
+            }
+          }
+        }
+      }
+
+      return { y: bestY, slope: bestSlope };
+    };
+
+    const getSurfaceAt = (x: number) => {
+      const polys = getSurfacePolys ? getSurfacePolys() : [];
+      const c = sampleSurface(x, polys);
+      const l = sampleSurface(x - 10, polys);
+      const r = sampleSurface(x + 10, polys);
+      let best = c;
+      if (l.y < best.y) best = l;
+      if (r.y < best.y) best = r;
+      return best;
+    };
+
     if (state === "fleeing") {
       const alreadyOnGround = startY >= groundDropY - 8;
       const landX = alreadyOnGround
@@ -97,19 +149,21 @@ export function InkHen({
         : Math.min(offscreenX, startX + jumpDist);
       const jumpDur = alreadyOnGround ? 0 : arcDuration;
       const peakY = Math.min(startY, groundDropY) - peakLift;
-      const runDist = Math.max(0, offscreenX - landX);
-      const runDur = runDist / RUN_SPEED;
-      const totalDur = jumpDur + runDur;
+      let prevTime = startTime;
+      let curX = startX;
+      let walkY = alreadyOnGround ? startY : groundDropY;
+      let walkVy = 0;
 
       const step = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+        prevTime = now;
         const elapsed = (now - startTime) / 1000;
-        let nx = offscreenX;
-        let ny = groundDropY;
-        let nrot = 8;
+        let ny = walkY;
+        let nrot = 6;
 
         if (elapsed < jumpDur && jumpDur > 0) {
           const u = elapsed / jumpDur;
-          nx = startX + (landX - startX) * u;
+          curX = startX + (landX - startX) * u;
           if (u < 0.5) {
             const p = u * 2;
             const e = 1 - (1 - p) * (1 - p);
@@ -121,20 +175,60 @@ export function InkHen({
             ny = peakY + (groundDropY - peakY) * e;
             nrot = -14 + 20 * e;
           }
-        } else if (elapsed < totalDur && runDur > 0) {
-          const u = (elapsed - jumpDur) / runDur;
-          nx = landX + (offscreenX - landX) * u;
-          ny = groundDropY;
-          nrot = 6 + 2 * u;
+          walkY = ny;
+          walkVy = 0;
+        } else {
+          const hereBefore = getSurfaceAt(curX);
+          const isGrounded = walkY >= Math.min(hereBefore.y, groundDropY) - 3 && walkVy >= 0;
+          const speed = isGrounded && Math.abs(hereBefore.slope) < 0.55 ? RUN_SPEED : CLIMB_SPEED;
+          curX = Math.min(offscreenX, curX + speed * dt);
+
+          const here = getSurfaceAt(curX);
+          const ahead = getSurfaceAt(curX + 36);
+          const floorY = Math.min(here.y, groundDropY);
+
+          if (floorY < walkY - 14) {
+            if (walkVy >= 0) {
+              const jumpH = walkY - floorY + 18;
+              walkVy = -Math.sqrt(2 * HEN_GRAVITY * jumpH);
+            }
+            curX -= speed * dt * 0.72;
+            walkVy += HEN_GRAVITY * dt;
+            walkY += walkVy * dt;
+            nrot = Math.max(-18, Math.min(18, walkVy * 0.022));
+          } else if (Math.abs(walkY - floorY) <= 14 && walkVy >= 0) {
+            walkY = floorY;
+            walkVy = 0;
+            if (ahead.y < walkY - 14) {
+              const jumpH = walkY - ahead.y + 18;
+              walkVy = -Math.sqrt(2 * HEN_GRAVITY * jumpH);
+            }
+            const slopeDeg = Math.atan(here.slope) * (180 / Math.PI);
+            nrot =
+              floorY < groundDropY - 2
+                ? Math.max(-22, Math.min(22, slopeDeg))
+                : 6;
+          } else {
+            walkVy += HEN_GRAVITY * dt;
+            walkY += walkVy * dt;
+            if (walkVy > 0 && walkY >= floorY) {
+              walkY = floorY;
+              walkVy = 0;
+            }
+            nrot = Math.max(-18, Math.min(18, walkVy * 0.022));
+          }
+          ny = walkY;
         }
 
-        poseRef.current = { x: nx, y: ny, rotate: nrot };
-        mx.set(nx);
+        poseRef.current = { x: curX, y: ny, rotate: nrot };
+        mx.set(curX);
         my.set(ny);
         mRotate.set(nrot);
 
-        if (elapsed < totalDur) {
+        if (curX < offscreenX - 0.5) {
           rafId = requestAnimationFrame(step);
+        } else if (onFled) {
+          onFled();
         }
       };
 
@@ -143,51 +237,108 @@ export function InkHen({
     }
 
     const retStartX = Math.max(startX, jumpLandX + 40);
-    const runDist = Math.max(0, retStartX - jumpLandX);
-    const runDur = runDist / RUN_SPEED;
-    const totalDur = runDur + arcDuration;
     const peakY = Math.min(targetY, groundDropY) - peakLift;
+    let prevTime = startTime;
+    let curX = retStartX;
+    let walkY = groundDropY;
+    let walkVy = 0;
+    let hopStartTime = -1;
+    let hopStartY = groundDropY;
 
     const step = (now: number) => {
-      const elapsed = (now - startTime) / 1000;
-      let nx = targetX;
-      let ny = targetY;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+      prevTime = now;
+      let ny = walkY;
       let nrot = 0;
 
-      if (elapsed < runDur && runDur > 0) {
-        const u = elapsed / runDur;
-        nx = retStartX + (jumpLandX - retStartX) * u;
-        ny = groundDropY;
-        nrot = 8 - 4 * u;
-      } else if (elapsed < totalDur) {
-        const u = (elapsed - runDur) / arcDuration;
-        nx = jumpLandX + (targetX - jumpLandX) * u;
-        if (u < 0.5) {
-          const p = u * 2;
-          const e = 1 - (1 - p) * (1 - p);
-          ny = groundDropY + (peakY - groundDropY) * e;
-          nrot = 4 - 14 * e;
+      if (hopStartTime < 0) {
+        const hereBefore = getSurfaceAt(curX);
+        const isGrounded = walkY >= Math.min(hereBefore.y, groundDropY) - 3 && walkVy >= 0;
+        const speed = isGrounded && Math.abs(hereBefore.slope) < 0.55 ? RUN_SPEED : CLIMB_SPEED;
+        curX = Math.max(jumpLandX, curX - speed * dt);
+
+        const here = getSurfaceAt(curX);
+        const ahead = getSurfaceAt(curX - 36);
+        const floorY = Math.min(here.y, groundDropY);
+
+        if (floorY < walkY - 14) {
+          if (walkVy >= 0) {
+            const jumpH = walkY - floorY + 18;
+            walkVy = -Math.sqrt(2 * HEN_GRAVITY * jumpH);
+          }
+          curX += speed * dt * 0.72;
+          walkVy += HEN_GRAVITY * dt;
+          walkY += walkVy * dt;
+          nrot = Math.max(-18, Math.min(18, walkVy * 0.022));
+        } else if (Math.abs(walkY - floorY) <= 14 && walkVy >= 0) {
+          walkY = floorY;
+          walkVy = 0;
+          if (ahead.y < walkY - 14 && curX > jumpLandX + 18) {
+            const jumpH = walkY - ahead.y + 18;
+            walkVy = -Math.sqrt(2 * HEN_GRAVITY * jumpH);
+          }
+          const slopeDeg = -Math.atan(here.slope) * (180 / Math.PI);
+          nrot =
+            floorY < groundDropY - 2
+              ? Math.max(-22, Math.min(22, slopeDeg))
+              : 6;
         } else {
-          const p = (u - 0.5) * 2;
-          const e = p * p;
-          ny = peakY + (targetY - peakY) * e;
-          nrot = -10 + 10 * e;
+          walkVy += HEN_GRAVITY * dt;
+          walkY += walkVy * dt;
+          if (walkVy > 0 && walkY >= floorY) {
+            walkY = floorY;
+            walkVy = 0;
+          }
+          nrot = Math.max(-18, Math.min(18, walkVy * 0.022));
         }
+        ny = walkY;
+
+        if (curX <= jumpLandX + 0.5) {
+          hopStartTime = now;
+          hopStartY = walkY;
+        }
+
+        poseRef.current = { x: curX, y: ny, rotate: nrot };
+        mx.set(curX);
+        my.set(ny);
+        mRotate.set(nrot);
+        rafId = requestAnimationFrame(step);
+        return;
       }
 
-      poseRef.current = { x: nx, y: ny, rotate: nrot };
-      mx.set(nx);
+      const u = Math.min(1, (now - hopStartTime) / (arcDuration * 1000));
+      curX = jumpLandX + (targetX - jumpLandX) * u;
+      if (u < 0.5) {
+        const p = u * 2;
+        const e = 1 - (1 - p) * (1 - p);
+        ny = hopStartY + (peakY - hopStartY) * e;
+        nrot = 4 - 14 * e;
+      } else {
+        const p = (u - 0.5) * 2;
+        const e = p * p;
+        ny = peakY + (targetY - peakY) * e;
+        nrot = -10 + 10 * e;
+      }
+      const here = getSurfaceAt(curX);
+      if (here.y < ny) {
+        ny = here.y;
+      }
+
+      poseRef.current = { x: curX, y: ny, rotate: nrot };
+      mx.set(curX);
       my.set(ny);
       mRotate.set(nrot);
 
-      if (elapsed < totalDur) {
+      if (u < 1) {
         rafId = requestAnimationFrame(step);
+      } else if (onReturned) {
+        onReturned();
       }
     };
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [state, targetX, targetY, groundDropY, reducedMotion, jumpDist, jumpLandX, offscreenX, peakLift, arcDuration, mx, my, mRotate]);
+  }, [state, targetX, targetY, groundDropY, viewportWidth, getSurfacePolys, onFled, onReturned, reducedMotion, jumpDist, jumpLandX, offscreenX, peakLift, arcDuration, mx, my, mRotate]);
 
   return (
     <motion.div
