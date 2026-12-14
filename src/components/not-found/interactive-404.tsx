@@ -429,7 +429,7 @@ export function Interactive404() {
     updateHenState("perched");
   }, [updateHenState]);
 
-  const isEggObstructed = () => {
+  const isEggObstructed = useCallback(() => {
     const egg = bodiesRef.current[1];
     const eggEl = digitRefs.current[1];
     const eggOrig = origCentersRef.current[1];
@@ -474,9 +474,9 @@ export function Interactive404() {
       }
     }
     return false;
-  };
+  }, []);
 
-  const scheduleHenReturn = (delay = 3200) => {
+  const scheduleHenReturn = useCallback((delay = 3200) => {
     if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     returnTimerRef.current = setTimeout(() => {
@@ -520,7 +520,7 @@ export function Interactive404() {
         }, 250);
       }
     }, delay);
-  };
+  }, [handleHenReturned, isEggObstructed, updateHenState]);
 
   useEffect(() => {
     henStateRef.current = henState;
@@ -568,10 +568,19 @@ export function Interactive404() {
       const groundLine = groundLineRef.current;
 
       if (container && groundLine) {
-        const contRect = container.getBoundingClientRect();
-        const groundRect = groundLine.getBoundingClientRect();
-        const groundY = groundRect.top + groundRect.height * 0.63;
         const bodies = bodiesRef.current;
+        const allResting =
+          bodies[0].mode === "rest" &&
+          bodies[1].mode === "rest" &&
+          bodies[2].mode === "rest" &&
+          origCentersRef.current[0] !== null &&
+          origCentersRef.current[1] !== null &&
+          origCentersRef.current[2] !== null;
+
+        if (!allResting) {
+          const contRect = container.getBoundingClientRect();
+          const groundRect = groundLine.getBoundingClientRect();
+          const groundY = groundRect.top + groundRect.height * 0.63;
 
         const metrics: Array<{
           w: number;
@@ -934,6 +943,7 @@ export function Interactive404() {
             1,
           )}px, 0) rotate(${b.angle.toFixed(2)}deg)`;
         }
+        }
       }
 
       rafId = requestAnimationFrame(tick);
@@ -941,7 +951,7 @@ export function Interactive404() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [scheduleHenReturn, updateHenState]);
 
   const handlePointerDown = (
     idx: number,
