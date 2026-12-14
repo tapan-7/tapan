@@ -59,14 +59,21 @@ export const projects: Project[] = [
     mobileImage: "/projects/speedtype-mobile.webp",
   },
   {
-    title: "Interactive 404",
+    title: "Eggsactly 404",
     description:
-      "An arcade-inspired playable 404 error experience built with HTML5 canvas physics, responsive keyboard controls, retro pixel typography, and synthesized audio effects.",
-    tech: ["Next.js", "React", "TypeScript", "HTML5 Canvas", "Tailwind CSS"],
-    github: "https://github.com/tapan-7/interactive-404",
-    link: "https://interactive-404.vercel.app/",
-    image: "/projects/interactive-404.webp",
-    mobileImage: "/projects/interactive-404-mobile.webp",
+      "A playful, physics-driven 404 experience featuring draggable typography, Separating Axis Theorem (SAT) rigid-body collisions, and an animated ink hen that navigates digits as terrain.",
+    tech: [
+      "Next.js",
+      "React",
+      "TypeScript",
+      "Framer Motion",
+      "SVG Physics",
+      "Tailwind CSS",
+    ],
+    github: "https://github.com/tapan-7/Eggsactly-404",
+    link: "https://eggsactly-404.vercel.app/",
+    image: "/projects/eggsactly-404.webp",
+    mobileImage: "/projects/eggsactly-404-mobile.webp",
   },
 ];
 
