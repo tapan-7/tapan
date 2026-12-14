@@ -1147,11 +1147,18 @@ export function Interactive404() {
           <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground/75">
             A LITTLE DETOUR. NOTHING TO WORRY ABOUT.
           </p>
+          <p
+            className={`text-[11px] sm:text-xs font-mono tracking-[0.04em] text-muted-foreground/60 pt-1.5 transition-opacity duration-500 ${
+              hasMoved ? "opacity-35" : "opacity-100"
+            }`}
+          >
+            Everything is movable. Even the egg.
+          </p>
         </div>
       </div>
 
       <div className="relative z-30 max-w-5xl mx-auto w-full mt-auto mb-0 flex flex-col items-center justify-end pointer-events-none">
-        <div className="relative flex items-end justify-center gap-4 sm:gap-8 md:gap-10">
+        <div className="relative flex items-end justify-center gap-3 sm:gap-8 md:gap-10">
           <div
             ref={(el) => {
               digitRefs.current[0] = el;
@@ -1160,7 +1167,7 @@ export function Interactive404() {
             tabIndex={0}
             aria-label="First digit 4 — grab the digit shape to move, or use arrow keys"
             onKeyDown={(e) => handleKeyDown(0, e)}
-            className={`pointer-events-none select-none w-[27vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+            className={`pointer-events-none select-none w-[24vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
               grabbingIdx === 0 ? "z-40" : "z-30"
             }`}
           >
@@ -1172,6 +1179,8 @@ export function Interactive404() {
                 d="M108 12 L144 12 L144 142 L170 142 L170 174 L144 174 L144 210 L106 210 L106 174 L14 174 L14 144 L108 12 Z M106 62 L52 142 L106 142 Z"
                 fill="currentColor"
                 fillRule="evenodd"
+                stroke="transparent"
+                strokeWidth={8}
                 onPointerDown={(e) => handlePointerDown(0, e)}
                 onPointerMove={(e) => handlePointerMove(0, e)}
                 onPointerUp={(e) => handlePointerUp(0, e)}
@@ -1184,7 +1193,7 @@ export function Interactive404() {
           </div>
 
           <div className="relative flex flex-col items-center translate-y-1 sm:translate-y-2">
-            <div className="pointer-events-none -mb-7 sm:-mb-8 z-40">
+            <div className="pointer-events-none -mb-4 sm:-mb-8 z-40">
               <InkHen
                 state={henState}
                 reducedMotion={reducedMotion}
@@ -1206,7 +1215,7 @@ export function Interactive404() {
               tabIndex={0}
               aria-label="Flat egg-shaped zero — grab the egg shell to startle the hen, or use arrow keys"
               onKeyDown={(e) => handleKeyDown(1, e)}
-              className={`pointer-events-none select-none w-[31vw] sm:w-[26vw] md:w-[22vw] lg:w-[19.5rem] xl:w-[21.5rem] text-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+              className={`pointer-events-none select-none w-[28vw] sm:w-[26vw] md:w-[22vw] lg:w-[19.5rem] xl:w-[21.5rem] text-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
                 grabbingIdx === 1 ? "z-40" : "z-30"
               }`}
               style={{ transform: "rotate(-3deg)" }}
@@ -1219,6 +1228,8 @@ export function Interactive404() {
                   d="M220 78 C220 116 152 146 94 146 C42 146 10 117 10 78 C10 39 42 10 94 10 C152 10 220 40 220 78 Z M184 78 C184 56 138 40 94 40 C60 40 42 56 42 78 C42 100 60 116 94 116 C138 116 184 100 184 78 Z"
                   fill="currentColor"
                   fillRule="evenodd"
+                  stroke="transparent"
+                  strokeWidth={8}
                   onPointerDown={(e) => handlePointerDown(1, e)}
                   onPointerMove={(e) => handlePointerMove(1, e)}
                   onPointerUp={(e) => handlePointerUp(1, e)}
@@ -1239,7 +1250,7 @@ export function Interactive404() {
             tabIndex={0}
             aria-label="Second digit 4 — grab the digit shape to move, or use arrow keys"
             onKeyDown={(e) => handleKeyDown(2, e)}
-            className={`pointer-events-none select-none w-[27vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
+            className={`pointer-events-none select-none w-[24vw] sm:w-[23vw] md:w-[19vw] lg:w-[17rem] xl:w-[19rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-lg will-change-transform ${
               grabbingIdx === 2 ? "z-40" : "z-30"
             }`}
           >
@@ -1251,6 +1262,8 @@ export function Interactive404() {
                 d="M108 12 L144 12 L144 142 L170 142 L170 174 L144 174 L144 210 L106 210 L106 174 L14 174 L14 144 L108 12 Z M106 62 L52 142 L106 142 Z"
                 fill="currentColor"
                 fillRule="evenodd"
+                stroke="transparent"
+                strokeWidth={8}
                 onPointerDown={(e) => handlePointerDown(2, e)}
                 onPointerMove={(e) => handlePointerMove(2, e)}
                 onPointerUp={(e) => handlePointerUp(2, e)}

@@ -343,7 +343,7 @@ export function InkHen({
   return (
     <motion.div
       style={{ x: mx, y: my, rotate: mRotate }}
-      className="pointer-events-none relative w-16 h-16 sm:w-20 sm:h-20 select-none"
+      className="pointer-events-none relative w-12 h-12 sm:w-20 sm:h-20 select-none"
       aria-hidden="true"
     >
       <AnimatePresence>
