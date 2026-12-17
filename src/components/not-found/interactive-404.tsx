@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Home, RotateCcw } from "lucide-react";
+import { Home, RotateCcw } from "lucide-react";
 import { LiquidWave } from "@/components/ui/liquid-wave";
 import {
   InkHen,
@@ -338,7 +338,10 @@ export function Interactive404() {
   const [hasMoved, setHasMoved] = useState(false);
   const [grabbingIdx, setGrabbingIdx] = useState<number | null>(null);
   const [henState, setHenState] = useState<HenState>("perched");
-  const [eggPos, setEggPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [eggPos, setEggPos] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
   const [henGroundDropY, setHenGroundDropY] = useState(185);
   const [viewportWidth, setViewportWidth] = useState(1280);
 
@@ -476,51 +479,54 @@ export function Interactive404() {
     return false;
   }, []);
 
-  const scheduleHenReturn = useCallback((delay = 3200) => {
-    if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-    returnTimerRef.current = setTimeout(() => {
-      if (!henFledOffscreenRef.current) {
-        scheduleHenReturn(600);
-        return;
-      }
-      if (isEggObstructed()) {
-        scheduleHenReturn(1200);
-        return;
-      }
+  const scheduleHenReturn = useCallback(
+    (delay = 3200) => {
+      if (returnTimerRef.current) clearTimeout(returnTimerRef.current);
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      returnTimerRef.current = setTimeout(() => {
+        if (!henFledOffscreenRef.current) {
+          scheduleHenReturn(600);
+          return;
+        }
+        if (isEggObstructed()) {
+          scheduleHenReturn(1200);
+          return;
+        }
 
-      const egg = bodiesRef.current[1];
-      const eggEl = digitRefs.current[1];
-      let topOffsetX = 0;
-      let topOffsetY = 0;
+        const egg = bodiesRef.current[1];
+        const eggEl = digitRefs.current[1];
+        let topOffsetX = 0;
+        let topOffsetY = 0;
 
-      if (eggEl) {
-        const a = eggEl.offsetWidth * 0.44;
-        const b = eggEl.offsetHeight * 0.42;
-        const rad = (egg.angle * Math.PI) / 180;
-        const baseRad = (egg.baseAngle * Math.PI) / 180;
-        const curTopY = Math.hypot(a * Math.sin(rad), b * Math.cos(rad));
-        const baseTopY = Math.hypot(
-          a * Math.sin(baseRad),
-          b * Math.cos(baseRad),
-        );
-        topOffsetX =
-          (-(a * a - b * b) * Math.sin(rad) * Math.cos(rad)) / (curTopY || 1);
-        topOffsetY = baseTopY - curTopY;
-      }
+        if (eggEl) {
+          const a = eggEl.offsetWidth * 0.44;
+          const b = eggEl.offsetHeight * 0.42;
+          const rad = (egg.angle * Math.PI) / 180;
+          const baseRad = (egg.baseAngle * Math.PI) / 180;
+          const curTopY = Math.hypot(a * Math.sin(rad), b * Math.cos(rad));
+          const baseTopY = Math.hypot(
+            a * Math.sin(baseRad),
+            b * Math.cos(baseRad),
+          );
+          topOffsetX =
+            (-(a * a - b * b) * Math.sin(rad) * Math.cos(rad)) / (curTopY || 1);
+          topOffsetY = baseTopY - curTopY;
+        }
 
-      const nextX = egg.x + topOffsetX;
-      const nextY = egg.y + topOffsetY;
-      returningTargetRef.current = { x: egg.x, y: egg.y, angle: egg.angle };
-      setEggPos({ x: nextX, y: nextY });
-      updateHenState("returning");
-      if (reducedMotionRef.current) {
-        settleTimerRef.current = setTimeout(() => {
-          handleHenReturned();
-        }, 250);
-      }
-    }, delay);
-  }, [handleHenReturned, isEggObstructed, updateHenState]);
+        const nextX = egg.x + topOffsetX;
+        const nextY = egg.y + topOffsetY;
+        returningTargetRef.current = { x: egg.x, y: egg.y, angle: egg.angle };
+        setEggPos({ x: nextX, y: nextY });
+        updateHenState("returning");
+        if (reducedMotionRef.current) {
+          settleTimerRef.current = setTimeout(() => {
+            handleHenReturned();
+          }, 250);
+        }
+      }, delay);
+    },
+    [handleHenReturned, isEggObstructed, updateHenState],
+  );
 
   useEffect(() => {
     henStateRef.current = henState;
@@ -582,367 +588,395 @@ export function Interactive404() {
           const groundRect = groundLine.getBoundingClientRect();
           const groundY = groundRect.top + groundRect.height * 0.63;
 
-        const metrics: Array<{
-          w: number;
-          h: number;
-          ox: number;
-          oy: number;
-          minX: number;
-          maxX: number;
-          minY: number;
-          maxY: number;
-        } | null> = [null, null, null];
+          const metrics: Array<{
+            w: number;
+            h: number;
+            ox: number;
+            oy: number;
+            minX: number;
+            maxX: number;
+            minY: number;
+            maxY: number;
+          } | null> = [null, null, null];
 
-        for (let i = 0; i < 3; i++) {
-          const el = digitRefs.current[i];
-          const b = bodies[i];
-          if (!el) continue;
+          for (let i = 0; i < 3; i++) {
+            const el = digitRefs.current[i];
+            const b = bodies[i];
+            if (!el) continue;
 
-          if (!origCentersRef.current[i]) {
-            const r = el.getBoundingClientRect();
-            origCentersRef.current[i] = {
-              x: r.left + r.width * 0.5 - b.x,
-              y: r.top + r.height * 0.5 - b.y,
+            if (!origCentersRef.current[i]) {
+              const r = el.getBoundingClientRect();
+              origCentersRef.current[i] = {
+                x: r.left + r.width * 0.5 - b.x,
+                y: r.top + r.height * 0.5 - b.y,
+              };
+            }
+
+            const origCenter = origCentersRef.current[i]!;
+            const w = el.offsetWidth;
+            const h = el.offsetHeight;
+            const rad = (b.angle * Math.PI) / 180;
+            const ext = getDirectionalExtents(i, w, h, rad);
+
+            const minX = contRect.left + ext.left + 8 - origCenter.x;
+            const maxX = contRect.right - ext.right - 8 - origCenter.x;
+            const minY = contRect.top + 68 + ext.up - origCenter.y;
+            const maxY = groundY - ext.down - origCenter.y;
+
+            metrics[i] = {
+              w,
+              h,
+              ox: origCenter.x,
+              oy: origCenter.y,
+              minX,
+              maxX,
+              minY,
+              maxY,
             };
-          }
 
-          const origCenter = origCentersRef.current[i]!;
-          const w = el.offsetWidth;
-          const h = el.offsetHeight;
-          const rad = (b.angle * Math.PI) / 180;
-          const ext = getDirectionalExtents(i, w, h, rad);
-
-          const minX = contRect.left + ext.left + 8 - origCenter.x;
-          const maxX = contRect.right - ext.right - 8 - origCenter.x;
-          const minY = contRect.top + 68 + ext.up - origCenter.y;
-          const maxY = groundY - ext.down - origCenter.y;
-
-          metrics[i] = {
-            w,
-            h,
-            ox: origCenter.x,
-            oy: origCenter.y,
-            minX,
-            maxX,
-            minY,
-            maxY,
-          };
-
-          if (b.mode === "grabbed") {
-            const isOnGround = b.y >= maxY - 2;
-
-            if (!reducedMotionRef.current) {
-              if (!isOnGround) {
-                const swingForce =
-                  (-b.vx * Math.cos(rad) - b.vy * Math.sin(rad)) * 0.14;
-                const gravityRestore =
-                  (b.grabLocalX * Math.cos(rad) - b.grabLocalY * Math.sin(rad)) *
-                  -0.011;
-
-                b.omega = (b.omega + swingForce + gravityRestore) * 0.91;
-                b.angle += b.omega;
-              } else {
-                b.omega *= 0.45;
-              }
-
-              const newRad = (b.angle * Math.PI) / 180;
-              const newExt = getDirectionalExtents(i, w, h, newRad);
-              const newMaxY = groundY - newExt.down - origCenter.y;
-
-              const newRotX =
-                b.grabLocalX * Math.cos(newRad) -
-                b.grabLocalY * Math.sin(newRad);
-              const newRotY =
-                b.grabLocalX * Math.sin(newRad) +
-                b.grabLocalY * Math.cos(newRad);
-
-              b.x = b.cursorX - origCenter.x - newRotX;
-              b.y = b.cursorY - origCenter.y - newRotY;
-
-              if (b.y > newMaxY) {
-                b.y = newMaxY;
-                b.omega *= -0.25;
-              }
-            } else {
-              b.x = b.cursorX - origCenter.x - b.grabLocalX;
-              b.y = b.cursorY - origCenter.y - b.grabLocalY;
-              b.y = Math.min(maxY, b.y);
-            }
-
-            b.x = Math.max(minX, Math.min(maxX, b.x));
-            b.y = Math.max(minY, b.y);
-          } else if (b.mode === "physics") {
-            if (!reducedMotionRef.current) {
-              b.vy += 0.44;
-              b.vx *= 0.992;
-              b.vy *= 0.996;
-              b.omega *= 0.97;
-            }
-
-            b.x += b.vx;
-            b.y += b.vy;
-            b.angle += b.omega;
-
-            if (b.y >= maxY) {
-              b.y = maxY;
-              if (Math.abs(b.vy) > 1.2) {
-                b.vy = -b.vy * 0.36;
-                b.omega += b.vx * 0.14;
-              } else {
-                b.vy = 0;
-              }
-              b.vx *= 0.84;
+            if (b.mode === "grabbed") {
+              const isOnGround = b.y >= maxY - 2;
 
               if (!reducedMotionRef.current) {
-                const curRad = (b.angle * Math.PI) / 180;
-                if (i === 1) {
-                  const stableAngle =
-                    Math.round((b.angle - b.baseAngle) / 180) * 180 +
-                    b.baseAngle;
-                  const diff = stableAngle - b.angle;
-                  b.omega = (b.omega + diff * 0.045) * 0.82;
-                  if (Math.abs(diff) < 0.35 && Math.abs(b.omega) < 0.08) {
-                    b.angle = stableAngle;
-                    b.omega = 0;
-                  }
+                if (!isOnGround) {
+                  const swingForce =
+                    (-b.vx * Math.cos(rad) - b.vy * Math.sin(rad)) * 0.14;
+                  const gravityRestore =
+                    (b.grabLocalX * Math.cos(rad) -
+                      b.grabLocalY * Math.sin(rad)) *
+                    -0.011;
+
+                  b.omega = (b.omega + swingForce + gravityRestore) * 0.91;
+                  b.angle += b.omega;
                 } else {
-                  const torque = getFourGroundTorque(w, h, curRad);
-                  if (torque === 0) {
-                    b.omega *= 0.55;
-                    if (Math.abs(b.omega) < 0.12) {
-                      b.omega = 0;
-                    }
-                  } else {
-                    b.omega = (b.omega + torque) * 0.86;
-                  }
+                  b.omega *= 0.45;
                 }
+
                 const newRad = (b.angle * Math.PI) / 180;
                 const newExt = getDirectionalExtents(i, w, h, newRad);
                 const newMaxY = groundY - newExt.down - origCenter.y;
-                b.y = newMaxY;
-                metrics[i] = {
-                  w,
-                  h,
-                  ox: origCenter.x,
-                  oy: origCenter.y,
-                  minX: contRect.left + newExt.left + 8 - origCenter.x,
-                  maxX: contRect.right - newExt.right - 8 - origCenter.x,
-                  minY: contRect.top + 68 + newExt.up - origCenter.y,
-                  maxY: newMaxY,
-                };
+
+                const newRotX =
+                  b.grabLocalX * Math.cos(newRad) -
+                  b.grabLocalY * Math.sin(newRad);
+                const newRotY =
+                  b.grabLocalX * Math.sin(newRad) +
+                  b.grabLocalY * Math.cos(newRad);
+
+                b.x = b.cursorX - origCenter.x - newRotX;
+                b.y = b.cursorY - origCenter.y - newRotY;
+
+                if (b.y > newMaxY) {
+                  b.y = newMaxY;
+                  b.omega *= -0.25;
+                }
+              } else {
+                b.x = b.cursorX - origCenter.x - b.grabLocalX;
+                b.y = b.cursorY - origCenter.y - b.grabLocalY;
+                b.y = Math.min(maxY, b.y);
               }
 
-              if (
-                Math.abs(b.vx) < 0.05 &&
-                Math.abs(b.vy) < 0.05 &&
-                Math.abs(b.omega) < 0.08
-              ) {
-                b.vx = 0;
-                b.vy = 0;
-                b.omega = 0;
+              b.x = Math.max(minX, Math.min(maxX, b.x));
+              b.y = Math.max(minY, b.y);
+            } else if (b.mode === "physics") {
+              if (!reducedMotionRef.current) {
+                b.vy += 0.44;
+                b.vx *= 0.992;
+                b.vy *= 0.996;
+                b.omega *= 0.97;
               }
-            }
 
-            if (b.y < minY) {
-              b.y = minY;
-              b.vy = Math.abs(b.vy) * 0.4;
-            }
-            if (b.x < minX) {
-              b.x = minX;
-              b.vx = Math.abs(b.vx) * 0.45;
-              b.omega -= b.vy * 0.12;
-            }
-            if (b.x > maxX) {
-              b.x = maxX;
-              b.vx = -Math.abs(b.vx) * 0.45;
-              b.omega += b.vy * 0.12;
-            }
-          } else if (b.mode === "resetting") {
-            b.x += (0 - b.x) * 0.16;
-            b.y += (0 - b.y) * 0.16;
-            b.angle += (b.baseAngle - b.angle) * 0.16;
-            b.vx = 0;
-            b.vy = 0;
-            b.omega = 0;
-            if (
-              Math.abs(b.x) < 0.4 &&
-              Math.abs(b.y) < 0.4 &&
-              Math.abs(b.angle - b.baseAngle) < 0.3
-            ) {
-              b.x = 0;
-              b.y = 0;
-              b.angle = b.baseAngle;
-              b.mode = "rest";
-            }
-          }
-        }
+              b.x += b.vx;
+              b.y += b.vy;
+              b.angle += b.omega;
 
-        for (let iter = 0; iter < 3; iter++) {
-          const eggBody = bodies[1];
-        if (
-          eggBody.mode !== "resetting" &&
-          (henStateRef.current === "perched" ||
-            henStateRef.current === "returning")
-        ) {
-          const eggMoved =
-            Math.hypot(
-              eggBody.x - returningTargetRef.current.x,
-              eggBody.y - returningTargetRef.current.y,
-            ) > 1.5 ||
-            Math.abs(eggBody.angle - returningTargetRef.current.angle) > 1.5;
-          const eggFast =
-            Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
-            Math.abs(eggBody.omega) > 0.35 ||
-            eggBody.mode === "grabbed";
-          if (eggMoved || eggFast) {
-            updateHenState("fleeing");
-            scheduleHenReturn();
-          }
-        }
+              if (b.y >= maxY) {
+                b.y = maxY;
+                if (Math.abs(b.vy) > 1.2) {
+                  b.vy = -b.vy * 0.36;
+                  b.omega += b.vx * 0.14;
+                } else {
+                  b.vy = 0;
+                }
+                b.vx *= 0.84;
 
-        for (let i = 0; i < 3; i++) {
-            for (let j = i + 1; j < 3; j++) {
-              const mi = metrics[i];
-              const mj = metrics[j];
-              if (!mi || !mj) continue;
-
-              const bi = bodies[i];
-              const bj = bodies[j];
-              if (bi.mode === "resetting" || bj.mode === "resetting") continue;
-
-              const partsI = getWorldParts(
-                i,
-                mi.ox + bi.x,
-                mi.oy + bi.y,
-                mi.w,
-                mi.h,
-                (bi.angle * Math.PI) / 180,
-              );
-              const partsJ = getWorldParts(
-                j,
-                mj.ox + bj.x,
-                mj.oy + bj.y,
-                mj.w,
-                mj.h,
-                (bj.angle * Math.PI) / 180,
-              );
-
-              const hit = findDeepestCollision(partsI, partsJ);
-
-              if (hit && hit.pen > 0.1) {
-                if (bi.mode === "rest") bi.mode = "physics";
-                if (bj.mode === "rest") bj.mode = "physics";
-
-                const iFixed = bi.mode === "grabbed";
-                const jFixed = bj.mode === "grabbed";
-                const { nx, ny, pen } = hit;
-
-                const rvx = bj.vx - bi.vx;
-                const rvy = bj.vy - bi.vy;
-                const velAlongNormal = rvx * nx + rvy * ny;
+                if (!reducedMotionRef.current) {
+                  const curRad = (b.angle * Math.PI) / 180;
+                  if (i === 1) {
+                    const stableAngle =
+                      Math.round((b.angle - b.baseAngle) / 180) * 180 +
+                      b.baseAngle;
+                    const diff = stableAngle - b.angle;
+                    b.omega = (b.omega + diff * 0.045) * 0.82;
+                    if (Math.abs(diff) < 0.35 && Math.abs(b.omega) < 0.08) {
+                      b.angle = stableAngle;
+                      b.omega = 0;
+                    }
+                  } else {
+                    const torque = getFourGroundTorque(w, h, curRad);
+                    if (torque === 0) {
+                      b.omega *= 0.55;
+                      if (Math.abs(b.omega) < 0.12) {
+                        b.omega = 0;
+                      }
+                    } else {
+                      b.omega = (b.omega + torque) * 0.86;
+                    }
+                  }
+                  const newRad = (b.angle * Math.PI) / 180;
+                  const newExt = getDirectionalExtents(i, w, h, newRad);
+                  const newMaxY = groundY - newExt.down - origCenter.y;
+                  b.y = newMaxY;
+                  metrics[i] = {
+                    w,
+                    h,
+                    ox: origCenter.x,
+                    oy: origCenter.y,
+                    minX: contRect.left + newExt.left + 8 - origCenter.x,
+                    maxX: contRect.right - newExt.right - 8 - origCenter.x,
+                    minY: contRect.top + 68 + newExt.up - origCenter.y,
+                    maxY: newMaxY,
+                  };
+                }
 
                 if (
-                  (i === 1 || j === 1) &&
-                  (henStateRef.current === "perched" ||
-                    henStateRef.current === "returning") &&
-                  (Math.abs(velAlongNormal) > 1.1 || iFixed || jFixed)
+                  Math.abs(b.vx) < 0.05 &&
+                  Math.abs(b.vy) < 0.05 &&
+                  Math.abs(b.omega) < 0.08
                 ) {
-                  updateHenState("fleeing");
-                  scheduleHenReturn();
+                  b.vx = 0;
+                  b.vy = 0;
+                  b.omega = 0;
                 }
+              }
 
-                if (iFixed && !jFixed) {
-                  const targetJx = bj.x + nx * pen;
-                  const targetJy = bj.y + ny * pen;
-                  const clampedJx = Math.max(mj.minX, Math.min(mj.maxX, targetJx));
-                  const clampedJy = Math.max(mj.minY, Math.min(mj.maxY, targetJy));
-                  bj.x = clampedJx;
-                  bj.y = clampedJy;
-                  bi.x += clampedJx - targetJx;
-                  bi.y += clampedJy - targetJy;
-                } else if (jFixed && !iFixed) {
-                  const targetIx = bi.x - nx * pen;
-                  const targetIy = bi.y - ny * pen;
-                  const clampedIx = Math.max(mi.minX, Math.min(mi.maxX, targetIx));
-                  const clampedIy = Math.max(mi.minY, Math.min(mi.maxY, targetIy));
-                  bi.x = clampedIx;
-                  bi.y = clampedIy;
-                  bj.x += clampedIx - targetIx;
-                  bj.y += clampedIy - targetIy;
-                } else {
-                  const targetIx = bi.x - nx * pen * 0.5;
-                  const targetIy = bi.y - ny * pen * 0.5;
-                  const targetJx = bj.x + nx * pen * 0.5;
-                  const targetJy = bj.y + ny * pen * 0.5;
-                  const clampedIx = Math.max(mi.minX, Math.min(mi.maxX, targetIx));
-                  const clampedIy = Math.max(mi.minY, Math.min(mi.maxY, targetIy));
-                  const clampedJx = Math.max(mj.minX, Math.min(mj.maxX, targetJx));
-                  const clampedJy = Math.max(mj.minY, Math.min(mj.maxY, targetJy));
-                  bi.x = clampedIx + (clampedJx - targetJx);
-                  bi.y = clampedIy + (clampedJy - targetJy);
-                  bj.x = clampedJx + (clampedIx - targetIx);
-                  bj.y = clampedJy + (clampedIy - targetIy);
-                }
-
-                if (iter === 0 && velAlongNormal < 0) {
-                  const restitution = Math.abs(velAlongNormal) > 1.2 ? 0.32 : 0;
-                  const impulse = -(1 + restitution) * velAlongNormal * 0.5;
-
-                  if (!iFixed) {
-                    bi.vx -= impulse * nx;
-                    bi.vy -= impulse * ny;
-                    if (Math.abs(velAlongNormal) > 0.8) {
-                      bi.omega -= (nx * rvy - ny * rvx) * 0.06;
-                    }
-                  }
-                  if (!jFixed) {
-                    bj.vx += impulse * nx;
-                    bj.vy += impulse * ny;
-                    if (Math.abs(velAlongNormal) > 0.8) {
-                      bj.omega += (nx * rvy - ny * rvx) * 0.06;
-                    }
-                  }
-                }
-
-                bi.x = Math.max(mi.minX, Math.min(mi.maxX, bi.x));
-                bi.y = Math.max(mi.minY, Math.min(mi.maxY, bi.y));
-                bj.x = Math.max(mj.minX, Math.min(mj.maxX, bj.x));
-                bj.y = Math.max(mj.minY, Math.min(mj.maxY, bj.y));
+              if (b.y < minY) {
+                b.y = minY;
+                b.vy = Math.abs(b.vy) * 0.4;
+              }
+              if (b.x < minX) {
+                b.x = minX;
+                b.vx = Math.abs(b.vx) * 0.45;
+                b.omega -= b.vy * 0.12;
+              }
+              if (b.x > maxX) {
+                b.x = maxX;
+                b.vx = -Math.abs(b.vx) * 0.45;
+                b.omega += b.vy * 0.12;
+              }
+            } else if (b.mode === "resetting") {
+              b.x += (0 - b.x) * 0.16;
+              b.y += (0 - b.y) * 0.16;
+              b.angle += (b.baseAngle - b.angle) * 0.16;
+              b.vx = 0;
+              b.vy = 0;
+              b.omega = 0;
+              if (
+                Math.abs(b.x) < 0.4 &&
+                Math.abs(b.y) < 0.4 &&
+                Math.abs(b.angle - b.baseAngle) < 0.3
+              ) {
+                b.x = 0;
+                b.y = 0;
+                b.angle = b.baseAngle;
+                b.mode = "rest";
               }
             }
           }
-        }
 
-        const eggBody = bodies[1];
-        if (
-          eggBody.mode !== "resetting" &&
-          (henStateRef.current === "perched" ||
-            henStateRef.current === "returning")
-        ) {
-          const eggMoved =
-            Math.hypot(
-              eggBody.x - returningTargetRef.current.x,
-              eggBody.y - returningTargetRef.current.y,
-            ) > 1.5 ||
-            Math.abs(eggBody.angle - returningTargetRef.current.angle) > 1.5;
-          const eggFast =
-            Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
-            Math.abs(eggBody.omega) > 0.35 ||
-            eggBody.mode === "grabbed";
-          if (eggMoved || eggFast) {
-            updateHenState("fleeing");
-            scheduleHenReturn();
+          for (let iter = 0; iter < 3; iter++) {
+            const eggBody = bodies[1];
+            if (
+              eggBody.mode !== "resetting" &&
+              (henStateRef.current === "perched" ||
+                henStateRef.current === "returning")
+            ) {
+              const eggMoved =
+                Math.hypot(
+                  eggBody.x - returningTargetRef.current.x,
+                  eggBody.y - returningTargetRef.current.y,
+                ) > 1.5 ||
+                Math.abs(eggBody.angle - returningTargetRef.current.angle) >
+                  1.5;
+              const eggFast =
+                Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
+                Math.abs(eggBody.omega) > 0.35 ||
+                eggBody.mode === "grabbed";
+              if (eggMoved || eggFast) {
+                updateHenState("fleeing");
+                scheduleHenReturn();
+              }
+            }
+
+            for (let i = 0; i < 3; i++) {
+              for (let j = i + 1; j < 3; j++) {
+                const mi = metrics[i];
+                const mj = metrics[j];
+                if (!mi || !mj) continue;
+
+                const bi = bodies[i];
+                const bj = bodies[j];
+                if (bi.mode === "resetting" || bj.mode === "resetting")
+                  continue;
+
+                const partsI = getWorldParts(
+                  i,
+                  mi.ox + bi.x,
+                  mi.oy + bi.y,
+                  mi.w,
+                  mi.h,
+                  (bi.angle * Math.PI) / 180,
+                );
+                const partsJ = getWorldParts(
+                  j,
+                  mj.ox + bj.x,
+                  mj.oy + bj.y,
+                  mj.w,
+                  mj.h,
+                  (bj.angle * Math.PI) / 180,
+                );
+
+                const hit = findDeepestCollision(partsI, partsJ);
+
+                if (hit && hit.pen > 0.1) {
+                  if (bi.mode === "rest") bi.mode = "physics";
+                  if (bj.mode === "rest") bj.mode = "physics";
+
+                  const iFixed = bi.mode === "grabbed";
+                  const jFixed = bj.mode === "grabbed";
+                  const { nx, ny, pen } = hit;
+
+                  const rvx = bj.vx - bi.vx;
+                  const rvy = bj.vy - bi.vy;
+                  const velAlongNormal = rvx * nx + rvy * ny;
+
+                  if (
+                    (i === 1 || j === 1) &&
+                    (henStateRef.current === "perched" ||
+                      henStateRef.current === "returning") &&
+                    (Math.abs(velAlongNormal) > 1.1 || iFixed || jFixed)
+                  ) {
+                    updateHenState("fleeing");
+                    scheduleHenReturn();
+                  }
+
+                  if (iFixed && !jFixed) {
+                    const targetJx = bj.x + nx * pen;
+                    const targetJy = bj.y + ny * pen;
+                    const clampedJx = Math.max(
+                      mj.minX,
+                      Math.min(mj.maxX, targetJx),
+                    );
+                    const clampedJy = Math.max(
+                      mj.minY,
+                      Math.min(mj.maxY, targetJy),
+                    );
+                    bj.x = clampedJx;
+                    bj.y = clampedJy;
+                    bi.x += clampedJx - targetJx;
+                    bi.y += clampedJy - targetJy;
+                  } else if (jFixed && !iFixed) {
+                    const targetIx = bi.x - nx * pen;
+                    const targetIy = bi.y - ny * pen;
+                    const clampedIx = Math.max(
+                      mi.minX,
+                      Math.min(mi.maxX, targetIx),
+                    );
+                    const clampedIy = Math.max(
+                      mi.minY,
+                      Math.min(mi.maxY, targetIy),
+                    );
+                    bi.x = clampedIx;
+                    bi.y = clampedIy;
+                    bj.x += clampedIx - targetIx;
+                    bj.y += clampedIy - targetIy;
+                  } else {
+                    const targetIx = bi.x - nx * pen * 0.5;
+                    const targetIy = bi.y - ny * pen * 0.5;
+                    const targetJx = bj.x + nx * pen * 0.5;
+                    const targetJy = bj.y + ny * pen * 0.5;
+                    const clampedIx = Math.max(
+                      mi.minX,
+                      Math.min(mi.maxX, targetIx),
+                    );
+                    const clampedIy = Math.max(
+                      mi.minY,
+                      Math.min(mi.maxY, targetIy),
+                    );
+                    const clampedJx = Math.max(
+                      mj.minX,
+                      Math.min(mj.maxX, targetJx),
+                    );
+                    const clampedJy = Math.max(
+                      mj.minY,
+                      Math.min(mj.maxY, targetJy),
+                    );
+                    bi.x = clampedIx + (clampedJx - targetJx);
+                    bi.y = clampedIy + (clampedJy - targetJy);
+                    bj.x = clampedJx + (clampedIx - targetIx);
+                    bj.y = clampedJy + (clampedIy - targetIy);
+                  }
+
+                  if (iter === 0 && velAlongNormal < 0) {
+                    const restitution =
+                      Math.abs(velAlongNormal) > 1.2 ? 0.32 : 0;
+                    const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+
+                    if (!iFixed) {
+                      bi.vx -= impulse * nx;
+                      bi.vy -= impulse * ny;
+                      if (Math.abs(velAlongNormal) > 0.8) {
+                        bi.omega -= (nx * rvy - ny * rvx) * 0.06;
+                      }
+                    }
+                    if (!jFixed) {
+                      bj.vx += impulse * nx;
+                      bj.vy += impulse * ny;
+                      if (Math.abs(velAlongNormal) > 0.8) {
+                        bj.omega += (nx * rvy - ny * rvx) * 0.06;
+                      }
+                    }
+                  }
+
+                  bi.x = Math.max(mi.minX, Math.min(mi.maxX, bi.x));
+                  bi.y = Math.max(mi.minY, Math.min(mi.maxY, bi.y));
+                  bj.x = Math.max(mj.minX, Math.min(mj.maxX, bj.x));
+                  bj.y = Math.max(mj.minY, Math.min(mj.maxY, bj.y));
+                }
+              }
+            }
           }
-        }
 
-        for (let i = 0; i < 3; i++) {
-          const el = digitRefs.current[i];
-          const b = bodies[i];
-          if (!el) continue;
-          el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(
-            1,
-          )}px, 0) rotate(${b.angle.toFixed(2)}deg)`;
-        }
+          const eggBody = bodies[1];
+          if (
+            eggBody.mode !== "resetting" &&
+            (henStateRef.current === "perched" ||
+              henStateRef.current === "returning")
+          ) {
+            const eggMoved =
+              Math.hypot(
+                eggBody.x - returningTargetRef.current.x,
+                eggBody.y - returningTargetRef.current.y,
+              ) > 1.5 ||
+              Math.abs(eggBody.angle - returningTargetRef.current.angle) > 1.5;
+            const eggFast =
+              Math.hypot(eggBody.vx, eggBody.vy) > 0.35 ||
+              Math.abs(eggBody.omega) > 0.35 ||
+              eggBody.mode === "grabbed";
+            if (eggMoved || eggFast) {
+              updateHenState("fleeing");
+              scheduleHenReturn();
+            }
+          }
+
+          for (let i = 0; i < 3; i++) {
+            const el = digitRefs.current[i];
+            const b = bodies[i];
+            if (!el) continue;
+            el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(
+              1,
+            )}px, 0) rotate(${b.angle.toFixed(2)}deg)`;
+          }
         }
       }
 
