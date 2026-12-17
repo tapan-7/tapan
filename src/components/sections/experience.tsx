@@ -3,7 +3,7 @@
 import React, { useRef } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import { Briefcase, MapPin } from "lucide-react";
-import { AnimatedContent } from "@/components/react-bits/animated-content";
+import { AnimatedContent } from "@/components/animations/animated-content";
 import portfolioData from "@/constant/portfolio-data.json";
 import { SectionHeading } from "@/components/ui/section-heading";
 

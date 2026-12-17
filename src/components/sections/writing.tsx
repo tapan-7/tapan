@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import { ArrowUpRight, Clock } from "lucide-react";
-import { AnimatedContent } from "@/components/react-bits/animated-content";
+import { AnimatedContent } from "@/components/animations/animated-content";
 import portfolioData from "@/constant/portfolio-data.json";
 import { SectionHeading } from "@/components/ui/section-heading";
 

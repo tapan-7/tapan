@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { AnimatedContent } from "@/components/react-bits/animated-content";
-import { CountUp } from "@/components/react-bits/count-up";
+import { AnimatedContent } from "@/components/animations/animated-content";
+import { CountUp } from "@/components/animations/count-up";
 import portfolioData from "@/constant/portfolio-data.json";
 import { SectionHeading, SubHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/utils";

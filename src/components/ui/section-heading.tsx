@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { AnimatedContent } from "@/components/react-bits/animated-content";
-import { BlurText } from "@/components/react-bits/blur-text";
+import { AnimatedContent } from "@/components/animations/animated-content";
+import { BlurText } from "@/components/animations/blur-text";
 import { cn } from "@/lib/utils";
 
 export interface SectionHeadingProps {

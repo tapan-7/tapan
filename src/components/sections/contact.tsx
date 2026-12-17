@@ -10,7 +10,7 @@ import {
   Linkedin,
   Mail,
 } from "lucide-react";
-import { AnimatedContent } from "@/components/react-bits/animated-content";
+import { AnimatedContent } from "@/components/animations/animated-content";
 import { LiquidWave } from "@/components/ui/liquid-wave";
 import portfolioData from "@/constant/portfolio-data.json";
 import { SectionHeading } from "@/components/ui/section-heading";
