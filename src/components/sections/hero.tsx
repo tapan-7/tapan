@@ -5,7 +5,6 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
-  Download,
   FileText,
   Github,
   Linkedin,
